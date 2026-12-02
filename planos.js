@@ -230,10 +230,10 @@ function pintarTablaHojas(pid) {
             <td><small>${esc(quien)}<br>${esc(cuando)}</small></td></tr>`;
         }
         return `<tr data-hoja="${esc(h.id)}">
-          <td><strong>${esc(h.numero)}</strong>${puede ? `<div class="planos-hoja-acciones">${h.suprimida
+          <td><button type="button" class="hoja-ver" title="Abrir la hoja"><strong>${esc(h.numero)}</strong></button>${puede ? `<div class="planos-hoja-acciones">${h.suprimida
             ? '<button class="boton-texto hoja-recuperar" type="button">Recuperar</button>'
             : '<button class="boton-texto hoja-editar" type="button">Editar</button> <button class="boton-texto hoja-suprimir" type="button">Suprimir</button>'}</div>` : ""}</td>
-          <td>${esc(h.titulo) || "<small>Sin título</small>"}</td>
+          <td><button type="button" class="hoja-ver hoja-ver--titulo" title="Abrir la hoja">${esc(h.titulo) || "<small>Sin título</small>"}</button></td>
           <td>${esc(h.disciplina)}</td>
           <td>${esc(h.conjuntoNombre)}<br><small>${esc(h.fecha)}</small></td>
           <td>${(h.etiquetas || []).map((t) => `<span class="planos-etiqueta-hoja">${esc(t)}</span>`).join(" ")}</td>
@@ -247,6 +247,19 @@ async function guardarHoja(pid, h, cambios) {
   const datos = Object.assign({}, cambios, { actualizadoPor: yo(), actualizado: S.F.serverTimestamp() });
   await S.F.updateDoc(S.F.doc(S.db, "proyectos", pid, "hojas", h.id), datos);
   Object.assign(h, cambios, { actualizadoPor: yo(), actualizado: new Date() });
+}
+
+// WEB-038: abre la hoja en el visor con zoom y anotaciones.
+async function verHoja(e) {
+  const b = e.target.closest(".hoja-ver");
+  if (!b || !actual) return;
+  const p = proyectos.find((x) => x.id === actual);
+  const h = (hojasPorProyecto.get(actual) || []).find((x) => x.id === b.closest("[data-hoja]").dataset.hoja);
+  if (!p || !h) return;
+  try {
+    const m = await import("./planos-visor.js");
+    await m.abrirVisor({ S, proyecto: p, hoja: h, correo: yo(), puedeAnotar: puedeSubir(p), esAdmin: soyAdmin(p) });
+  } catch (err) { estado("No se pudo abrir el visor. Revise su conexión.", "error"); }
 }
 
 async function accionHoja(e) {
@@ -395,6 +408,7 @@ function enlazar() {
   det.addEventListener("submit", (e) => { if (e.target.id === "formInvitar") { e.preventDefault(); invitar(e.target); } });
   det.addEventListener("input", filtroHojas);
   det.addEventListener("click", accionHoja);
+  det.addEventListener("click", verHoja);
   det.addEventListener("change", async (e) => {
     const sel = e.target.closest(".planos-funcion");
     if (!sel) return;

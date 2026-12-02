@@ -219,6 +219,27 @@ service cloud.firestore {
           && request.resource.data.actualizadoPor == yo()
           && request.resource.data.actualizado == request.time;
         allow delete: if false;
+
+        // WEB-038: anotaciones sobre la hoja. Coordenadas relativas a la hoja (0 a 1), así se ven igual con
+        // cualquier zoom o pantalla. Leen los miembros; anotan administradores y editores; borra quien anotó
+        // o un administrador del proyecto. No se editan: se borran y se vuelven a hacer.
+        match /anotaciones/{aid} {
+          function coord(v) { return (v is int || v is float) && v >= -0.05 && v <= 1.05; }
+          allow read: if miembro();
+          allow create: if sube()
+            && request.resource.data.keys().hasOnly(['tipo', 'x1', 'y1', 'x2', 'y2', 'texto', 'color', 'autor', 'creado'])
+            && request.resource.data.tipo in ['texto', 'nube', 'flecha', 'rectangulo']
+            && coord(request.resource.data.x1) && coord(request.resource.data.y1)
+            && coord(request.resource.data.x2) && coord(request.resource.data.y2)
+            && texto(request.resource.data.texto, 500)
+            && (request.resource.data.tipo != 'texto' || request.resource.data.texto.size() > 0)
+            && request.resource.data.color in ['#C0262D', '#5B2A86', '#E8730C', '#1E6FD9', '#1E7A46']
+            && request.resource.data.autor == yo()
+            && request.resource.data.creado == request.time;
+          allow update: if false;
+          allow delete: if sube()
+            && (resource.data.autor == yo() || yo() in elProyecto().admins);
+        }
       }
     }
 
