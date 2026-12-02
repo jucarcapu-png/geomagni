@@ -204,7 +204,21 @@ service cloud.firestore {
                                                   'Mecánico', 'Paisajismo', 'Topografía', 'Otra']
           && request.resource.data.creadoPor == yo()
           && request.resource.data.creado == request.time;
-        allow update, delete: if false;
+        // WEB-037: administradores y editores corrigen número, título, disciplina y etiquetas, y suprimen o
+        // recuperan la hoja. Nunca se borra: suprimida = true la oculta y se puede recuperar.
+        allow update: if sube()
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['numero', 'titulo', 'disciplina', 'etiquetas', 'suprimida', 'actualizadoPor', 'actualizado'])
+          && texto(request.resource.data.numero, 40) && request.resource.data.numero.size() > 0
+          && texto(request.resource.data.titulo, 200)
+          && request.resource.data.disciplina in ['General', 'Arquitectura', 'Estructural', 'Hidrosanitario', 'Eléctrico',
+                                                  'Mecánico', 'Paisajismo', 'Topografía', 'Otra']
+          && (!('etiquetas' in request.resource.data)
+              || (request.resource.data.etiquetas is list && request.resource.data.etiquetas.size() <= 10))
+          && (!('suprimida' in request.resource.data) || request.resource.data.suprimida is bool)
+          && request.resource.data.actualizadoPor == yo()
+          && request.resource.data.actualizado == request.time;
+        allow delete: if false;
       }
     }
 

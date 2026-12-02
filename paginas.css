@@ -310,3 +310,40 @@
   .asistente__tabla .tabla td:last-child { grid-column: 1 / -1; }
   .asistente__entrada { min-width: 0; }
 }
+
+/* ---------------------------------------------------------------- Planos: lista de planos (WEB-037) */
+.planos-filtros { display: grid; grid-template-columns: minmax(180px, 2fr) 1fr 1fr auto; gap: 10px; align-items: center; margin: 0 0 10px; }
+.planos-filtros input[type=search], .planos-filtros select { width: 100%; font: inherit; font-size: .92rem; padding: 8px 10px; border: 1px solid #CFC7D5; border-radius: 8px; background: #fff; }
+.planos-filtros input[type=search]:focus, .planos-filtros select:focus { outline: none; border-color: var(--morado); box-shadow: 0 0 0 3px rgba(91,42,134,.18); }
+.planos-filtros__casilla { display: flex; gap: 6px; align-items: center; font-size: .9rem; white-space: nowrap; }
+.planos-filtros__casilla input { accent-color: var(--morado); width: 16px; height: 16px; }
+.planos-etiqueta-hoja { display: inline-block; font-size: .75rem; padding: 2px 8px; border-radius: 999px; background: #EBE1F4; color: var(--morado); margin: 1px 0; }
+.planos-hoja-acciones { white-space: nowrap; }
+.planos-hoja-acciones .boton { width: auto; padding: .45em .9em; }
+.planos-hoja-editando td { background: #FBF8FD; }
+@media (max-width: 860px) {
+  .planos-filtros { grid-template-columns: 1fr; }
+  .planos-tabla-hojas, .planos-tabla-hojas tbody { display: block; width: 100%; min-width: 0; }
+  .planos-tabla-hojas thead { display: none; }
+  .planos-tabla-hojas tr { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; padding: 12px 14px; border-bottom: 1px solid var(--gris-200); }
+  .planos-tabla-hojas td, .planos-tabla-hojas td:first-child, .planos-tabla-hojas td:not(:first-child) {
+    position: static; display: block; width: auto; min-width: 0; max-width: none; padding: 0; border: 0; box-shadow: none; background: none; }
+  .planos-tabla-hojas td:nth-child(n+3) { grid-column: 1 / -1; }
+}
+
+/* WEB-037 ajuste: filtros en dos filas, acciones bajo el número, tabla dentro del panel */
+.planos-filtros { grid-template-columns: 1fr 1fr auto; }
+.planos-filtros input[type=search] { grid-column: 1 / -1; }
+.planos-hoja-acciones { margin-top: 4px; font-size: .85rem; white-space: nowrap; }
+.planos-hoja-acciones .boton-texto { font-size: .85rem; }
+.planos-tabla-hojas { width: 100%; table-layout: auto; }
+.planos-tabla-hojas th, .planos-tabla-hojas td { text-align: left; padding: 10px 8px; }
+.planos-tabla-hojas td small { font-size: .78rem; overflow-wrap: anywhere; }
+.planos-hoja-editando .asistente__entrada { min-width: 0; }
+@media (max-width: 860px) {
+  .planos-filtros { grid-template-columns: 1fr 1fr; }
+  .planos-filtros__casilla { grid-column: 1 / -1; }
+  .planos-tabla-hojas td, .planos-tabla-hojas td:not(:first-child) { text-align: left; }
+  .planos-hoja-editando { grid-template-columns: 1fr !important; }
+  .planos-hoja-editando td { grid-column: 1 / -1; }
+}

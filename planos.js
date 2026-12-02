@@ -142,8 +142,17 @@ function pintarDetalle() {
     ${propio ? `<p class="planos-borrar"><button class="boton-texto planos-eliminar" type="button">Eliminar proyecto</button></p>` : ""}`;
 }
 
-// Hojas del proyecto abierto (WEB-036). La lista completa con búsqueda y filtros es WEB-037.
+// Hojas del proyecto abierto: lista con búsqueda, filtros, edición y suprimidas recuperables (WEB-036/WEB-037).
+const DISCIPLINAS_HOJA = ["General", "Arquitectura", "Estructural", "Hidrosanitario", "Eléctrico", "Mecánico", "Paisajismo", "Topografía", "Otra"];
 const hojasPorProyecto = new Map();
+const filtrosHojas = new Map();   // pid -> { q, disc, conj, supr }
+let hojaEditando = null;          // id de la hoja que se está editando
+const sinTildes = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const filtroDe = (pid) => {
+  if (!filtrosHojas.has(pid)) filtrosHojas.set(pid, { q: "", disc: "", conj: "", supr: false });
+  return filtrosHojas.get(pid);
+};
+
 async function cargarHojas(pid, forzar) {
   const caja = $("#listaHojas");
   if (!caja) return;
@@ -154,21 +163,140 @@ async function cargarHojas(pid, forzar) {
     }
   } catch (err) { if (pid === actual && $("#listaHojas")) $("#listaHojas").innerHTML = `<p class="planos-vacio">${esc(errorTexto(err))}</p>`; return; }
   if (pid !== actual || !$("#listaHojas")) return;
-  const hojas = hojasPorProyecto.get(pid).slice().sort((a, b) => naturales(a.numero, b.numero) || naturales(b.fecha, a.fecha));
+  pintarHojas(pid);
+}
+
+function pintarHojas(pid) {
+  const caja = $("#listaHojas");
+  if (!caja || pid !== actual) return;
+  const todas = hojasPorProyecto.get(pid) || [];
   const p = proyectos.find((x) => x.id === pid);
-  if (!hojas.length) {
-    $("#listaHojas").innerHTML = `<p class="planos-vacio">${p && puedeSubir(p)
+  if (!todas.length) {
+    caja.innerHTML = `<p class="planos-vacio">${p && puedeSubir(p)
       ? "Todavía no hay planos. Pulse «Subir planos» para cargar un PDF y separarlo en hojas."
       : "Todavía no hay planos en este proyecto."}</p>`;
     return;
   }
-  const conjuntos = new Set(hojas.map((h) => h.conjunto)).size;
-  $("#listaHojas").innerHTML = `<p class="planos-meta">${hojas.length} ${hojas.length === 1 ? "hoja" : "hojas"} en ${conjuntos} ${conjuntos === 1 ? "conjunto" : "conjuntos"}</p>
+  const f = filtroDe(pid);
+  const conjuntos = [];
+  todas.forEach((h) => { if (!conjuntos.some((c) => c.id === h.conjunto)) conjuntos.push({ id: h.conjunto, nombre: h.conjuntoNombre, fecha: h.fecha }); });
+  conjuntos.sort((a, b) => naturales(b.fecha, a.fecha));
+  const discs = DISCIPLINAS_HOJA.filter((d) => todas.some((h) => h.disciplina === d));
+  const suprimidas = todas.filter((h) => h.suprimida).length;
+  caja.innerHTML = `
+    <div class="planos-filtros" role="search">
+      <input type="search" data-f="q" value="${esc(f.q)}" placeholder="Buscar por número, título o etiqueta" aria-label="Buscar hojas">
+      <select data-f="disc" aria-label="Filtrar por disciplina"><option value="">Todas las disciplinas</option>${discs.map((d) => `<option${d === f.disc ? " selected" : ""}>${d}</option>`).join("")}</select>
+      <select data-f="conj" aria-label="Filtrar por conjunto"><option value="">Todos los conjuntos</option>${conjuntos.map((c) => `<option value="${esc(c.id)}"${c.id === f.conj ? " selected" : ""}>${esc(c.nombre)} · ${esc(c.fecha)}</option>`).join("")}</select>
+      <label class="planos-filtros__casilla"><input type="checkbox" data-f="supr"${f.supr ? " checked" : ""}> Ver suprimidas (${suprimidas})</label>
+    </div>
+    <div id="tablaHojas"></div>`;
+  pintarTablaHojas(pid);
+}
+
+function pintarTablaHojas(pid) {
+  const caja = $("#tablaHojas");
+  if (!caja || pid !== actual) return;
+  const todas = hojasPorProyecto.get(pid) || [];
+  const p = proyectos.find((x) => x.id === pid);
+  const puede = !!(p && puedeSubir(p));
+  const f = filtroDe(pid);
+  const q = sinTildes(f.q.trim());
+  const hojas = todas.filter((h) => !!h.suprimida === f.supr)
+    .filter((h) => !f.disc || h.disciplina === f.disc)
+    .filter((h) => !f.conj || h.conjunto === f.conj)
+    .filter((h) => !q || sinTildes([h.numero, h.titulo, (h.etiquetas || []).join(" ")].join(" ")).includes(q))
+    .sort((a, b) => naturales(a.numero, b.numero) || naturales(b.fecha, a.fecha));
+  const base = todas.filter((h) => !!h.suprimida === f.supr).length;
+  const fechaCorta = (t) => { const d = fecha(t); return d ? d.toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" }) : ""; };
+  if (!hojas.length) {
+    caja.innerHTML = `<p class="planos-vacio">${f.supr ? "No hay hojas suprimidas" : "Ninguna hoja coincide con la búsqueda o los filtros"}.</p>`;
+    return;
+  }
+  caja.innerHTML = `<p class="planos-meta">Mostrando ${hojas.length} de ${base} ${base === 1 ? "hoja" : "hojas"}${f.supr ? " suprimidas" : ""}</p>
     <div class="tabla-envoltura"><table class="tabla tabla--admin planos-tabla-hojas">
-      <thead><tr><th>Número</th><th>Título</th><th>Disciplina</th><th>Conjunto</th></tr></thead>
-      <tbody>${hojas.map((h) => `<tr><td><strong>${esc(h.numero)}</strong></td><td>${esc(h.titulo) || "<small>Sin título</small>"}</td>
-        <td>${esc(h.disciplina)}</td><td>${esc(h.conjuntoNombre)}<br><small>${esc(h.fecha)}</small></td></tr>`).join("")}</tbody>
+      <thead><tr><th>Número</th><th>Título</th><th>Disciplina</th><th>Conjunto</th><th>Etiquetas</th><th>Actualizada</th></tr></thead>
+      <tbody>${hojas.map((h) => {
+        const quien = h.actualizadoPor || h.creadoPor || "";
+        const cuando = fechaCorta(h.actualizado || h.creado);
+        if (puede && hojaEditando === h.id) {
+          return `<tr data-hoja="${esc(h.id)}" class="planos-hoja-editando">
+            <td><input class="asistente__entrada" data-e="numero" maxlength="40" value="${esc(h.numero)}" aria-label="Número">
+              <div class="planos-hoja-acciones"><button class="boton boton--morado hoja-guardar" type="button">Guardar</button> <button class="boton-texto hoja-cancelar" type="button">Cancelar</button></div></td>
+            <td><input class="asistente__entrada" data-e="titulo" maxlength="200" value="${esc(h.titulo)}" aria-label="Título"></td>
+            <td><select class="asistente__entrada" data-e="disciplina" aria-label="Disciplina">${DISCIPLINAS_HOJA.map((d) => `<option${d === h.disciplina ? " selected" : ""}>${d}</option>`).join("")}</select></td>
+            <td>${esc(h.conjuntoNombre)}<br><small>${esc(h.fecha)}</small></td>
+            <td><input class="asistente__entrada" data-e="etiquetas" maxlength="300" value="${esc((h.etiquetas || []).join(", "))}" placeholder="separadas por comas" aria-label="Etiquetas"></td>
+            <td><small>${esc(quien)}<br>${esc(cuando)}</small></td></tr>`;
+        }
+        return `<tr data-hoja="${esc(h.id)}">
+          <td><strong>${esc(h.numero)}</strong>${puede ? `<div class="planos-hoja-acciones">${h.suprimida
+            ? '<button class="boton-texto hoja-recuperar" type="button">Recuperar</button>'
+            : '<button class="boton-texto hoja-editar" type="button">Editar</button> <button class="boton-texto hoja-suprimir" type="button">Suprimir</button>'}</div>` : ""}</td>
+          <td>${esc(h.titulo) || "<small>Sin título</small>"}</td>
+          <td>${esc(h.disciplina)}</td>
+          <td>${esc(h.conjuntoNombre)}<br><small>${esc(h.fecha)}</small></td>
+          <td>${(h.etiquetas || []).map((t) => `<span class="planos-etiqueta-hoja">${esc(t)}</span>`).join(" ")}</td>
+          <td><small>${esc(quien)}<br>${esc(cuando)}</small></td>
+        </tr>`;
+      }).join("")}</tbody>
     </table></div>`;
+}
+
+async function guardarHoja(pid, h, cambios) {
+  const datos = Object.assign({}, cambios, { actualizadoPor: yo(), actualizado: S.F.serverTimestamp() });
+  await S.F.updateDoc(S.F.doc(S.db, "proyectos", pid, "hojas", h.id), datos);
+  Object.assign(h, cambios, { actualizadoPor: yo(), actualizado: new Date() });
+}
+
+async function accionHoja(e) {
+  const b = e.target.closest(".hoja-editar, .hoja-cancelar, .hoja-guardar, .hoja-suprimir, .hoja-recuperar");
+  if (!b || !actual) return;
+  const pid = actual;
+  const fila = b.closest("[data-hoja]");
+  const h = (hojasPorProyecto.get(pid) || []).find((x) => x.id === fila.dataset.hoja);
+  if (!h) return;
+  if (b.classList.contains("hoja-editar")) { hojaEditando = h.id; pintarTablaHojas(pid); const n = $('#tablaHojas [data-e="numero"]'); if (n) n.focus(); return; }
+  if (b.classList.contains("hoja-cancelar")) { hojaEditando = null; pintarTablaHojas(pid); return; }
+  try {
+    if (b.classList.contains("hoja-guardar")) {
+      const numero = $('[data-e="numero"]', fila).value.trim();
+      const titulo = $('[data-e="titulo"]', fila).value.trim();
+      const disciplina = $('[data-e="disciplina"]', fila).value;
+      const etiquetas = [...new Set($('[data-e="etiquetas"]', fila).value.split(",").map((t) => t.trim().slice(0, 30)).filter(Boolean))];
+      if (!numero) { estado("El número de la hoja no puede quedar vacío.", "error"); return; }
+      if (etiquetas.length > 10) { estado("Máximo 10 etiquetas por hoja.", "error"); return; }
+      const repetida = (hojasPorProyecto.get(pid) || []).some((x) => x.id !== h.id && !x.suprimida && x.conjunto === h.conjunto
+        && String(x.numero).toUpperCase() === numero.toUpperCase());
+      if (repetida) { estado(`El número «${numero}» ya existe en el conjunto «${h.conjuntoNombre}».`, "error"); return; }
+      b.disabled = true;
+      await guardarHoja(pid, h, { numero, titulo, disciplina, etiquetas });
+      hojaEditando = null;
+      estado(`Hoja ${numero} actualizada.`, "ok");
+      pintarHojas(pid);
+    } else if (b.classList.contains("hoja-suprimir")) {
+      if (!confirm(`¿Suprimir la hoja ${h.numero}? Dejará de verse en la lista; podrá recuperarla desde «Ver suprimidas».`)) return;
+      await guardarHoja(pid, h, { suprimida: true });
+      estado(`Hoja ${h.numero} suprimida. Puede recuperarla desde «Ver suprimidas».`, "ok");
+      pintarHojas(pid);
+    } else if (b.classList.contains("hoja-recuperar")) {
+      const choca = (hojasPorProyecto.get(pid) || []).some((x) => x.id !== h.id && !x.suprimida && x.conjunto === h.conjunto
+        && String(x.numero).toUpperCase() === String(h.numero).toUpperCase());
+      if (choca) { estado(`Ya hay otra hoja ${h.numero} en ese conjunto. Cambie primero su número.`, "error"); return; }
+      await guardarHoja(pid, h, { suprimida: false });
+      estado(`Hoja ${h.numero} recuperada.`, "ok");
+      pintarHojas(pid);
+    }
+  } catch (err) { estado(errorTexto(err), "error"); b.disabled = false; }
+}
+
+function filtroHojas(e) {
+  const c = e.target.closest("[data-f]");
+  if (!c || !actual) return;
+  const f = filtroDe(actual);
+  f[c.dataset.f] = c.type === "checkbox" ? c.checked : c.value;
+  hojaEditando = null;
+  if (c.dataset.f === "supr") pintarHojas(actual); else pintarTablaHojas(actual);
 }
 
 async function subirPlanos(p) {
@@ -259,11 +387,14 @@ function enlazar() {
     const b = e.target.closest("[data-pid]");
     if (!b) return;
     actual = b.dataset.pid;
+    hojaEditando = null;
     pintar();
   });
   $("#formCrear").addEventListener("submit", (e) => { e.preventDefault(); crear(e.target); });
   const det = $("#detalleProyecto");
   det.addEventListener("submit", (e) => { if (e.target.id === "formInvitar") { e.preventDefault(); invitar(e.target); } });
+  det.addEventListener("input", filtroHojas);
+  det.addEventListener("click", accionHoja);
   det.addEventListener("change", async (e) => {
     const sel = e.target.closest(".planos-funcion");
     if (!sel) return;
