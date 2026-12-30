@@ -5,8 +5,11 @@ Uso:  python construir.py
 Edite aquí el menú, el pie o el contenido y vuelva a ejecutar.
 """
 import os
+import sys
 
 RAIZ = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, RAIZ)
+import ilustraciones as IL  # ilustraciones propias de infraestructura (puentes, viaductos, túneles)
 URL = "https://jucarcapu-png.github.io/geomagni/"
 # Google Search Console (WEB-025): pegue aquí el valor «content» de la etiqueta meta de verificación.
 GOOGLE_VERIFICACION = "4HdDgzZ_7SyuMDOe_kCQrv2M9CRD1Omf2blhxTBnKvc"
@@ -35,47 +38,6 @@ ICONOS = {
 def icono(nombre):
     return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONOS[nombre] + '</svg>'
 
-# Ilustraciones isométricas dibujadas para este sitio
-def iso_bloques():
-    return ('<svg viewBox="0 0 320 180" aria-hidden="true">'
-            '<path d="M70 110 120 81 170 110 120 139Z" fill="#A583C2"/><path d="M70 110 120 139V170L70 141Z" fill="#7A4AA8"/><path d="M120 139 170 110V141L120 170Z" fill="#3A195B"/>'
-            '<path d="M140 60 190 31 240 60 190 89Z" fill="#A583C2"/><path d="M140 60 190 89V150L140 121Z" fill="#7A4AA8"/><path d="M190 89 240 60V121L190 150Z" fill="#3A195B"/>'
-            '<path d="M200 120 225 105 250 120 225 135Z" fill="#FFB273"/><path d="M200 120 225 135V160L200 145Z" fill="#FF7400"/><path d="M225 135 250 120V145L225 160Z" fill="#C54F00"/></svg>')
-
-def iso_estructura():
-    lineas = ''.join('<path d="M%d 150V70" stroke="#5B2A86" stroke-width="5"/>' % x for x in (70, 130, 190, 250))
-    vigas = ''.join('<path d="M60 %d H260" stroke="#7A4AA8" stroke-width="5"/>' % y for y in (70, 110))
-    return ('<svg viewBox="0 0 320 180" aria-hidden="true"><path d="M40 150H280" stroke="#262329" stroke-width="4"/>'
-            + lineas + vigas +
-            '<path d="M70 70 130 110M130 70 190 110M190 70 250 110" stroke="#FF7400" stroke-width="2.5" stroke-dasharray="6 5"/>'
-            '<path d="M60 40H260" stroke="#FF7400" stroke-width="2"/><path d="M60 34V46M260 34V46" stroke="#FF7400" stroke-width="2"/>'
-            '<text x="160" y="32" text-anchor="middle" font-family="Sora,Arial" font-size="13" font-weight="600" fill="#C54F00">18,00 m</text></svg>')
-
-def iso_red():
-    return ('<svg viewBox="0 0 320 180" aria-hidden="true">'
-            '<g stroke="#A583C2" stroke-width="2.5"><path d="M160 90 80 50M160 90 240 50M160 90 80 140M160 90 240 140M80 50 240 50"/></g>'
-            '<circle cx="160" cy="90" r="22" fill="#5B2A86"/><circle cx="80" cy="50" r="14" fill="#7A4AA8"/><circle cx="240" cy="50" r="14" fill="#7A4AA8"/>'
-            '<circle cx="80" cy="140" r="14" fill="#FF7400"/><circle cx="240" cy="140" r="14" fill="#7A4AA8"/>'
-            '<path d="M152 90h16M160 82v16" stroke="#fff" stroke-width="3"/></svg>')
-
-def iso_codigo():
-    return ('<svg viewBox="0 0 320 180" aria-hidden="true"><rect x="50" y="25" width="220" height="130" rx="10" fill="#262329"/>'
-            '<rect x="50" y="25" width="220" height="22" rx="10" fill="#3A3540"/><circle cx="66" cy="36" r="4" fill="#FF7400"/>'
-            '<g stroke-width="7" stroke-linecap="round"><path d="M72 70h50" stroke="#A583C2"/><path d="M132 70h70" stroke="#FFB273"/>'
-            '<path d="M90 90h90" stroke="#7A4AA8"/><path d="M90 110h40" stroke="#A583C2"/><path d="M140 110h60" stroke="#FF7400"/><path d="M72 130h80" stroke="#7A4AA8"/></g></svg>')
-
-def iso_planos():
-    return ('<svg viewBox="0 0 320 180" aria-hidden="true"><rect x="60" y="20" width="200" height="140" fill="#fff" stroke="#262329" stroke-width="2"/>'
-            '<rect x="200" y="130" width="56" height="26" fill="none" stroke="#5B2A86" stroke-width="2"/>'
-            '<path d="M90 50h80v60H90z M130 50v60 M90 80h40" fill="none" stroke="#5B2A86" stroke-width="3"/>'
-            '<path d="M90 125h80" stroke="#FF7400" stroke-width="2"/><path d="M90 120v10M170 120v10" stroke="#FF7400" stroke-width="2"/>'
-            '<circle cx="215" cy="70" r="22" fill="none" stroke="#A583C2" stroke-width="3"/><path d="M215 48v44M193 70h44" stroke="#A583C2" stroke-width="2"/></svg>')
-
-def iso_ensenanza():
-    return ('<svg viewBox="0 0 320 180" aria-hidden="true"><path d="M160 30 270 75 160 120 50 75Z" fill="#5B2A86"/>'
-            '<path d="M95 95v35c0 14 30 25 65 25s65-11 65-25V95l-65 25z" fill="#7A4AA8"/>'
-            '<path d="M250 83v45" stroke="#FF7400" stroke-width="4"/><circle cx="250" cy="134" r="7" fill="#FF7400"/></svg>')
-
 def ventana_trama():
     """Ilustración original de la interfaz de un programa BIM (no es una captura)."""
     return ('<div class="ventana"><div class="ventana__barra"><i></i><i></i><i></i></div>'
@@ -85,9 +47,7 @@ def ventana_trama():
             '<rect x="0" y="34" width="110" height="266" fill="#262329"/>'
             '<g fill="#68616D"><rect x="14" y="52" width="80" height="8" rx="2"/><rect x="24" y="70" width="64" height="8" rx="2"/><rect x="24" y="88" width="56" height="8" rx="2"/><rect x="14" y="110" width="80" height="8" rx="2"/><rect x="24" y="128" width="60" height="8" rx="2"/></g>'
             '<rect x="24" y="86" width="70" height="12" rx="2" fill="#FF7400" opacity=".25"/>'
-            '<g transform="translate(150 50)"><path d="M90 120 170 74 250 120 170 166Z" fill="#A583C2"/><path d="M90 120 170 166V230L90 184Z" fill="#7A4AA8"/><path d="M170 166 250 120V184L170 230Z" fill="#3A195B"/>'
-            '<path d="M30 130 80 101 130 130 80 159Z" fill="#A583C2" opacity=".9"/><path d="M30 130 80 159V190L30 161Z" fill="#7A4AA8"/><path d="M80 159 130 130V161L80 190Z" fill="#3A195B"/>'
-            '<path d="M120 74 170 45 220 74" fill="none" stroke="#FF7400" stroke-width="2" stroke-dasharray="5 4"/></g>'
+            + IL.modelo_ventana() +
             '<g transform="translate(470 54)"><rect x="-22" y="-14" width="40" height="40" rx="4" fill="#3A3540"/><text x="-2" y="11" text-anchor="middle" font-family="Sora,Arial" font-size="10" fill="#fff">3D</text></g>'
             '<rect x="0" y="282" width="520" height="18" fill="#262329"/><rect x="10" y="287" width="90" height="8" rx="2" fill="#68616D"/>'
             '</svg></div>')
@@ -308,12 +268,12 @@ JSON_LD = """
 # ---------------------------------------------------------------- INICIO
 def p_inicio():
     tarjetas = [
-        ("productos.html#trama", iso_bloques(), "TRAMA", "Plataforma BIM propia para modelar, documentar y gestionar el proyecto en un mismo entorno."),
-        ("productos.html#bim", iso_planos(), "Modelación BIM", "Modelos coordinados con niveles, ejes, vistas y planos listos para construir."),
-        ("productos.html#estructural", iso_estructura(), "Diseño estructural", "Análisis y diseño de estructuras con memorias de cálculo trazables."),
-        ("productos.html#coordinacion", iso_red(), "Coordinación técnica", "Disciplinas integradas e incidencias con origen, estado y responsable."),
-        ("productos.html#software", iso_codigo(), "Software a la medida", "Automatización e intercambio de datos CAD y BIM para su equipo."),
-        ("productos.html#capacitacion", iso_ensenanza(), "Consultoría y capacitación", "Acompañamiento para adoptar flujos de trabajo digitales y BIM."),
+        ("productos.html#trama", IL.viaducto(), "TRAMA", "Plataforma BIM propia para modelar, documentar y gestionar el proyecto en un mismo entorno."),
+        ("productos.html#bim", IL.disciplinas(), "Modelación BIM", "Modelos coordinados con niveles, ejes, vistas y planos listos para construir."),
+        ("productos.html#estructural", IL.arco(), "Diseño estructural", "Análisis y diseño de estructuras con memorias de cálculo trazables."),
+        ("productos.html#coordinacion", IL.interferencias(), "Coordinación técnica", "Disciplinas integradas e incidencias con origen, estado y responsable."),
+        ("productos.html#software", IL.alineamiento(), "Software a la medida", "Automatización e intercambio de datos CAD y BIM para su equipo."),
+        ("productos.html#capacitacion", IL.tunel(), "Consultoría y capacitación", "Acompañamiento para adoptar flujos de trabajo digitales y BIM."),
     ]
     cards = "\n".join("""        <article class="ilustrada">
           <div class="ilustrada__img">%s</div>
@@ -331,17 +291,7 @@ def p_inicio():
         </div>
       </div>
       <div class="portada__grafico" aria-hidden="true">
-        <svg viewBox="0 0 480 480" class="isometria" aria-hidden="true">
-          <defs><pattern id="malla" width="40" height="23.09" patternUnits="userSpaceOnUse" patternTransform="skewX(-30)"><path d="M0 0H40M0 0V23.09" stroke="rgba(255,255,255,.10)" stroke-width="1" fill="none"/></pattern></defs>
-          <rect width="480" height="480" fill="url(#malla)"/>
-          <g class="bloque b1"><path d="M150 250 210 215 270 250 210 285Z" fill="#A583C2"/><path d="M150 250 210 285V365L150 330Z" fill="#7A4AA8"/><path d="M210 285 270 250V330L210 365Z" fill="#3A195B"/></g>
-          <g class="bloque b2"><path d="M230 170 290 135 350 170 290 205Z" fill="#A583C2"/><path d="M230 170 290 205V315L230 280Z" fill="#7A4AA8"/><path d="M290 205 350 170V280L290 315Z" fill="#3A195B"/></g>
-          <g class="bloque b3"><path d="M290 300 330 277 370 300 330 323Z" fill="#FFB273"/><path d="M290 300 330 323V363L290 340Z" fill="#FF7400"/><path d="M330 323 370 300V340L330 363Z" fill="#C54F00"/></g>
-          <g class="cota" stroke="#FF7400" stroke-width="2" fill="none"><path d="M120 262 120 342"/><path d="M114 262H126M114 342H126"/></g>
-          <text x="96" y="306" class="cota__texto" transform="rotate(-90 96 306)">3,00 m</text>
-          <circle cx="290" cy="135" r="6" fill="#FF7400" class="nodo"/><circle cx="150" cy="250" r="5" fill="#fff" class="nodo n2"/>
-          <path d="M290 135 L150 250" stroke="rgba(255,255,255,.35)" stroke-dasharray="4 6" class="enlace"/>
-        </svg>
+        %(portada)s
       </div>
     </div>
   </section>
@@ -429,7 +379,7 @@ def p_inicio():
 %(franja)s"""
     palabras = ["Modelación BIM", "Diseño estructural", "Gestión de proyectos", "Coordinación técnica", "Software a la medida", "DWG y DXF", "Planos y documentación", "Capacitación"]
     cinta = "".join("<span>%s</span>" % w for w in palabras * 2)
-    cuerpo = cuerpo % {"cards": cards, "ventana": ventana_trama(), "franja": FRANJA, "cinta": cinta}
+    cuerpo = cuerpo % {"cards": cards, "ventana": ventana_trama(), "portada": IL.portada(), "franja": FRANJA, "cinta": cinta}
     documento("index.html", "GEOMAGNI TECNOLOGÍAS · Ingeniería, BIM y software para proyectos",
               "GEOMAGNI TECNOLOGÍAS S.A.S., Cartagena, Colombia: gestión de proyectos, modelación BIM, diseño estructural, software a la medida y TRAMA, nuestra plataforma BIM.",
               cuerpo, JSON_LD)
@@ -437,22 +387,22 @@ def p_inicio():
 # ---------------------------------------------------------------- PRODUCTOS
 def p_productos():
     servicios = [
-        ("gestion", "gestion", iso_red(), "Consultoría y gestión de proyectos",
+        ("gestion", "gestion", IL.atirantado(), "Consultoría y gestión de proyectos",
          "Planeación, control y seguimiento de proyectos de construcción e infraestructura con criterios claros.",
          ["Definición de alcance y estructura de desglose del trabajo", "Programación y control de avance", "Presupuesto y control de costos", "Matriz de responsables e informes de estado"]),
-        ("bim", "bim", iso_planos(), "Modelación BIM",
+        ("bim", "bim", IL.disciplinas(), "Modelación BIM",
          "Modelos de información de arquitectura y estructura listos para revisar, cuantificar y construir.",
          ["Modelos 3D por disciplina", "Niveles, ejes, plantas, alzados y secciones", "Planos y cuadros de cantidades", "Intercambio con archivos DWG y DXF"]),
-        ("estructural", "estructura", iso_estructura(), "Análisis y diseño estructural",
+        ("estructural", "estructura", IL.arco(), "Análisis y diseño estructural",
          "Diseño de estructuras con memorias de cálculo trazables, conforme a la normativa colombiana aplicable.",
          ["Modelación y análisis estructural", "Diseño de elementos en concreto y acero", "Memorias de cálculo y planos", "Revisión de diseños existentes"]),
-        ("coordinacion", "coordinacion", iso_red(), "Coordinación técnica",
+        ("coordinacion", "coordinacion", IL.interferencias(), "Coordinación técnica",
          "Integración de disciplinas para que cada cambio tenga origen, estado y responsable.",
          ["Detección de interferencias", "Gestión de incidencias", "Reuniones de coordinación con actas", "Control de versiones de la información"]),
-        ("software", "software", iso_codigo(), "Software a la medida",
+        ("software", "software", IL.alineamiento(), "Software a la medida",
          "Herramientas para el sector diseñadas a partir de su forma de trabajar.",
          ["Automatización de tareas repetitivas", "Conversión e intercambio de datos CAD/BIM", "Aplicaciones técnicas de escritorio", "Integración con sus herramientas actuales"]),
-        ("capacitacion", "consultoria", iso_ensenanza(), "Consultoría tecnológica y capacitación",
+        ("capacitacion", "consultoria", IL.tunel(), "Consultoría tecnológica y capacitación",
          "Acompañamiento para que su equipo adopte flujos de trabajo digitales y BIM.",
          ["Diagnóstico de procesos", "Estándares y plantillas", "Capacitación del equipo", "Acompañamiento en el primer proyecto"]),
     ]

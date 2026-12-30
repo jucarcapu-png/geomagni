@@ -21,6 +21,9 @@
 
   $$(".anio").forEach(function (e) { e.textContent = new Date().getFullYear(); });
 
+  // Ilustraciones de infraestructura: sin movimiento si el sistema pide reducirlo (pausa el tren SVG).
+  if (quieto) $$("svg.obra").forEach(function (g) { if (g.pauseAnimations) g.pauseAnimations(); });
+
   // ---------- Cabecera, progreso y menú ----------
   var cabecera = $("#cabecera");
   var progreso = document.createElement("div");
