@@ -174,10 +174,17 @@ service cloud.firestore {
       function sube() {
         return correoVerificado() && (yo() in elProyecto().admins || yo() in elProyecto().editores);
       }
+      // WEB-041: un conjunto y sus hojas pueden venir de TRAMA (origen 'trama', con la versión en «programa»).
+      // Sin «origen» se entiende 'web' (lo que ya existe). TRAMA usa la sesión del usuario: mismos permisos.
+      function origenValido(d) {
+        return d.get('origen', 'web') in ['web', 'trama']
+          && (!('programa' in d) || (d.origen == 'trama' && texto(d.programa, 40)));
+      }
       match /conjuntos/{cid} {
         allow read: if miembro();
         allow create: if sube()
-          && request.resource.data.keys().hasOnly(['nombre', 'fecha', 'archivos', 'hojas', 'creadoPor', 'creado'])
+          && request.resource.data.keys().hasOnly(['nombre', 'fecha', 'archivos', 'hojas', 'creadoPor', 'creado', 'origen', 'programa'])
+          && origenValido(request.resource.data)
           && texto(request.resource.data.nombre, 120) && request.resource.data.nombre.size() > 0
           && request.resource.data.fecha is string && request.resource.data.fecha.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
           && request.resource.data.archivos is list && request.resource.data.archivos.size() >= 1 && request.resource.data.archivos.size() <= 20
@@ -190,7 +197,8 @@ service cloud.firestore {
         allow read: if miembro();
         allow create: if sube()
           && request.resource.data.keys().hasOnly(['conjunto', 'conjuntoNombre', 'fecha', 'archivo', 'pagina', 'numero', 'titulo',
-                                                    'disciplina', 'creadoPor', 'creado'])
+                                                    'disciplina', 'creadoPor', 'creado', 'origen', 'programa'])
+          && origenValido(request.resource.data)
           && request.resource.data.conjunto is string
           && exists(/databases/$(base)/documents/proyectos/$(pid)/conjuntos/$(request.resource.data.conjunto))
           && texto(request.resource.data.conjuntoNombre, 120)
@@ -240,6 +248,47 @@ service cloud.firestore {
           allow delete: if sube()
             && (resource.data.autor == yo() || yo() in elProyecto().admins);
         }
+      }
+
+      // WEB-040: incidencias ligadas a un punto de una hoja (x, y relativos a la hoja, de 0 a 1).
+      // Leen los miembros; crean administradores y editores (siempre «Abierta»). Administradores y editores
+      // cambian título, descripción, responsable, fecha límite y estado; el responsable (aunque sea lector)
+      // solo cambia el estado. No se borran: se cierran.
+      match /incidencias/{iid} {
+        function estadoInc(v) { return v in ['Abierta', 'En curso', 'Resuelta', 'Cerrada']; }
+        function fechaInc(v) { return v is string && (v == '' || v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')); }
+        function responsableInc(v) { return v is string && (v == '' || v in elProyecto().correos); }
+        function coordInc(v) { return (v is int || v is float) && v >= 0 && v <= 1; }
+        allow read: if miembro();
+        allow create: if sube()
+          && request.resource.data.keys().hasOnly(['numero', 'titulo', 'descripcion', 'responsable', 'estado', 'fechaLimite',
+                                                    'hoja', 'hojaNumero', 'x', 'y', 'creadoPor', 'creado',
+                                                    'actualizadoPor', 'actualizado'])
+          && request.resource.data.numero is int && request.resource.data.numero >= 1 && request.resource.data.numero <= 100000
+          && texto(request.resource.data.titulo, 150) && request.resource.data.titulo.size() > 0
+          && texto(request.resource.data.descripcion, 2000)
+          && responsableInc(request.resource.data.responsable)
+          && request.resource.data.estado == 'Abierta'
+          && fechaInc(request.resource.data.fechaLimite)
+          && request.resource.data.hoja is string
+          && exists(/databases/$(base)/documents/proyectos/$(pid)/hojas/$(request.resource.data.hoja))
+          && texto(request.resource.data.hojaNumero, 40)
+          && coordInc(request.resource.data.x) && coordInc(request.resource.data.y)
+          && request.resource.data.creadoPor == yo() && request.resource.data.creado == request.time
+          && request.resource.data.actualizadoPor == yo() && request.resource.data.actualizado == request.time;
+        allow update: if miembro()
+          && request.resource.data.actualizadoPor == yo() && request.resource.data.actualizado == request.time
+          && estadoInc(request.resource.data.estado)
+          && ((sube()
+               && request.resource.data.diff(resource.data).affectedKeys()
+                    .hasOnly(['titulo', 'descripcion', 'responsable', 'estado', 'fechaLimite', 'actualizadoPor', 'actualizado'])
+               && texto(request.resource.data.titulo, 150) && request.resource.data.titulo.size() > 0
+               && texto(request.resource.data.descripcion, 2000)
+               && responsableInc(request.resource.data.responsable)
+               && fechaInc(request.resource.data.fechaLimite))
+              || (resource.data.responsable == yo()
+               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'actualizadoPor', 'actualizado'])));
+        allow delete: if false;
       }
     }
 

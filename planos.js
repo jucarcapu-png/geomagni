@@ -109,6 +109,11 @@ function pintarDetalle() {
       <div id="listaHojas"><p class="planos-vacio">Cargando hojas…</p></div>
     </section>
 
+    <section class="planos-hojas planos-incidencias" aria-labelledby="tituloIncidencias">
+      <div class="planos-hojas__cabeza"><h3 id="tituloIncidencias" class="planos-subtitulo">Incidencias</h3></div>
+      <div id="listaIncidencias"><p class="planos-vacio">Cargando incidencias…</p></div>
+    </section>
+
     <h3 class="planos-subtitulo">Miembros <span>(${miembros.length} de ${MAX_MIEMBROS})</span></h3>
     <div class="tabla-envoltura">
       <table class="tabla tabla--admin planos-miembros">
@@ -149,9 +154,20 @@ const filtrosHojas = new Map();   // pid -> { q, disc, conj, supr }
 let hojaEditando = null;          // id de la hoja que se está editando
 const sinTildes = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const filtroDe = (pid) => {
-  if (!filtrosHojas.has(pid)) filtrosHojas.set(pid, { q: "", disc: "", conj: "", supr: false });
+  if (!filtrosHojas.has(pid)) filtrosHojas.set(pid, { q: "", disc: "", conj: "", supr: false, ultima: true });
   return filtrosHojas.get(pid);
 };
+// WEB-041: los conjuntos publicados desde TRAMA llevan una etiqueta con la versión del programa.
+const marcaTrama = (h) => h.origen === "trama"
+  ? ` <span class="planos-origen" title="Publicado desde TRAMA${h.programa ? " " + esc(h.programa) : ""}">TRAMA</span>` : "";
+
+// WEB-039: versiones de una hoja = hojas no suprimidas con el mismo número en distintos conjuntos,
+// de la más antigua a la más nueva (por fecha del conjunto y luego por fecha de carga).
+const claveNumero = (h) => String(h.numero || "").trim().toUpperCase();
+function versionesDe(pid, h) {
+  return (hojasPorProyecto.get(pid) || []).filter((x) => !x.suprimida && claveNumero(x) === claveNumero(h))
+    .sort((a, b) => naturales(a.fecha, b.fecha) || ((fecha(a.creado) || 0) - (fecha(b.creado) || 0)));
+}
 
 async function cargarHojas(pid, forzar) {
   const caja = $("#listaHojas");
@@ -188,6 +204,7 @@ function pintarHojas(pid) {
       <input type="search" data-f="q" value="${esc(f.q)}" placeholder="Buscar por número, título o etiqueta" aria-label="Buscar hojas">
       <select data-f="disc" aria-label="Filtrar por disciplina"><option value="">Todas las disciplinas</option>${discs.map((d) => `<option${d === f.disc ? " selected" : ""}>${d}</option>`).join("")}</select>
       <select data-f="conj" aria-label="Filtrar por conjunto"><option value="">Todos los conjuntos</option>${conjuntos.map((c) => `<option value="${esc(c.id)}"${c.id === f.conj ? " selected" : ""}>${esc(c.nombre)} · ${esc(c.fecha)}</option>`).join("")}</select>
+      <label class="planos-filtros__casilla"><input type="checkbox" data-f="ultima"${f.ultima ? " checked" : ""}> Solo la última versión</label>
       <label class="planos-filtros__casilla"><input type="checkbox" data-f="supr"${f.supr ? " checked" : ""}> Ver suprimidas (${suprimidas})</label>
     </div>
     <div id="tablaHojas"></div>`;
@@ -202,12 +219,14 @@ function pintarTablaHojas(pid) {
   const puede = !!(p && puedeSubir(p));
   const f = filtroDe(pid);
   const q = sinTildes(f.q.trim());
+  const soloUltima = f.ultima && !f.supr && !f.conj;
   const hojas = todas.filter((h) => !!h.suprimida === f.supr)
+    .filter((h) => !soloUltima || versionesDe(pid, h).slice(-1)[0] === h)
     .filter((h) => !f.disc || h.disciplina === f.disc)
     .filter((h) => !f.conj || h.conjunto === f.conj)
     .filter((h) => !q || sinTildes([h.numero, h.titulo, (h.etiquetas || []).join(" ")].join(" ")).includes(q))
     .sort((a, b) => naturales(a.numero, b.numero) || naturales(b.fecha, a.fecha));
-  const base = todas.filter((h) => !!h.suprimida === f.supr).length;
+  const base = todas.filter((h) => !!h.suprimida === f.supr && (!soloUltima || versionesDe(pid, h).slice(-1)[0] === h)).length;
   const fechaCorta = (t) => { const d = fecha(t); return d ? d.toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" }) : ""; };
   if (!hojas.length) {
     caja.innerHTML = `<p class="planos-vacio">${f.supr ? "No hay hojas suprimidas" : "Ninguna hoja coincide con la búsqueda o los filtros"}.</p>`;
@@ -225,17 +244,21 @@ function pintarTablaHojas(pid) {
               <div class="planos-hoja-acciones"><button class="boton boton--morado hoja-guardar" type="button">Guardar</button> <button class="boton-texto hoja-cancelar" type="button">Cancelar</button></div></td>
             <td><input class="asistente__entrada" data-e="titulo" maxlength="200" value="${esc(h.titulo)}" aria-label="Título"></td>
             <td><select class="asistente__entrada" data-e="disciplina" aria-label="Disciplina">${DISCIPLINAS_HOJA.map((d) => `<option${d === h.disciplina ? " selected" : ""}>${d}</option>`).join("")}</select></td>
-            <td>${esc(h.conjuntoNombre)}<br><small>${esc(h.fecha)}</small></td>
+            <td>${esc(h.conjuntoNombre)}${marcaTrama(h)}<br><small>${esc(h.fecha)}</small></td>
             <td><input class="asistente__entrada" data-e="etiquetas" maxlength="300" value="${esc((h.etiquetas || []).join(", "))}" placeholder="separadas por comas" aria-label="Etiquetas"></td>
             <td><small>${esc(quien)}<br>${esc(cuando)}</small></td></tr>`;
         }
         return `<tr data-hoja="${esc(h.id)}">
-          <td><button type="button" class="hoja-ver" title="Abrir la hoja"><strong>${esc(h.numero)}</strong></button>${puede ? `<div class="planos-hoja-acciones">${h.suprimida
+          <td><button type="button" class="hoja-ver" title="Abrir la hoja"><strong>${esc(h.numero)}</strong></button>${(() => {
+            if (h.suprimida) return "";
+            const vs = versionesDe(pid, h);
+            return vs.length > 1 ? `<span class="planos-version" title="Versiones de esta hoja">v${vs.indexOf(h) + 1} de ${vs.length}</span>` : "";
+          })()}${puede ? `<div class="planos-hoja-acciones">${h.suprimida
             ? '<button class="boton-texto hoja-recuperar" type="button">Recuperar</button>'
             : '<button class="boton-texto hoja-editar" type="button">Editar</button> <button class="boton-texto hoja-suprimir" type="button">Suprimir</button>'}</div>` : ""}</td>
           <td><button type="button" class="hoja-ver hoja-ver--titulo" title="Abrir la hoja">${esc(h.titulo) || "<small>Sin título</small>"}</button></td>
           <td>${esc(h.disciplina)}</td>
-          <td>${esc(h.conjuntoNombre)}<br><small>${esc(h.fecha)}</small></td>
+          <td>${esc(h.conjuntoNombre)}${marcaTrama(h)}<br><small>${esc(h.fecha)}</small></td>
           <td>${(h.etiquetas || []).map((t) => `<span class="planos-etiqueta-hoja">${esc(t)}</span>`).join(" ")}</td>
           <td><small>${esc(quien)}<br>${esc(cuando)}</small></td>
         </tr>`;
@@ -249,17 +272,131 @@ async function guardarHoja(pid, h, cambios) {
   Object.assign(h, cambios, { actualizadoPor: yo(), actualizado: new Date() });
 }
 
-// WEB-038: abre la hoja en el visor con zoom y anotaciones.
-async function verHoja(e) {
-  const b = e.target.closest(".hoja-ver");
-  if (!b || !actual) return;
-  const p = proyectos.find((x) => x.id === actual);
-  const h = (hojasPorProyecto.get(actual) || []).find((x) => x.id === b.closest("[data-hoja]").dataset.hoja);
+// WEB-038: abre la hoja en el visor con zoom y anotaciones (WEB-040: y sus incidencias).
+async function abrirHoja(pid, h, enfocarIncidencia) {
+  const p = proyectos.find((x) => x.id === pid);
   if (!p || !h) return;
   try {
     const m = await import("./planos-visor.js");
-    await m.abrirVisor({ S, proyecto: p, hoja: h, correo: yo(), puedeAnotar: puedeSubir(p), esAdmin: soyAdmin(p) });
+    const versiones = h.suprimida ? [h] : versionesDe(pid, h);
+    if (!incidenciasPorProyecto.has(pid)) await cargarIncidencias(pid);
+    await m.abrirVisor({ S, proyecto: p, hoja: h, versiones, correo: yo(), puedeAnotar: puedeSubir(p), esAdmin: soyAdmin(p),
+      incidencias: incidenciasPorProyecto.get(pid) || [], alCambiarIncidencias: () => pintarIncidencias(pid), enfocarIncidencia });
   } catch (err) { estado("No se pudo abrir el visor. Revise su conexión.", "error"); }
+}
+async function verHoja(e) {
+  const b = e.target.closest(".hoja-ver");
+  if (!b || !actual) return;
+  await abrirHoja(actual, (hojasPorProyecto.get(actual) || []).find((x) => x.id === b.closest("[data-hoja]").dataset.hoja));
+}
+
+// WEB-040: incidencias del proyecto. Se crean en el visor (marcando el punto sobre la hoja);
+// aquí se buscan por título, ID o descripción y se filtran por estado, responsable y hoja.
+const ESTADOS_INC = { "Abierta": "#C0262D", "En curso": "#E8730C", "Resuelta": "#1E7A46", "Cerrada": "#6B6470" };
+const hoyISO = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const incVencida = (i) => !!i.fechaLimite && (i.estado === "Abierta" || i.estado === "En curso") && i.fechaLimite < hoyISO();
+const incidenciasPorProyecto = new Map();
+const filtrosInc = new Map();   // pid -> { q, estado, resp, hoja, vencidas }
+const filtroIncDe = (pid) => {
+  if (!filtrosInc.has(pid)) filtrosInc.set(pid, { q: "", estado: "pendientes", resp: "", hoja: "", vencidas: false });
+  return filtrosInc.get(pid);
+};
+
+async function cargarIncidencias(pid, forzar) {
+  try {
+    if (forzar || !incidenciasPorProyecto.has(pid)) {
+      const s = await S.F.getDocs(S.F.collection(S.db, "proyectos", pid, "incidencias"));
+      const lista = incidenciasPorProyecto.get(pid) || [];
+      lista.length = 0;   // se conserva el mismo arreglo: el visor abierto lo comparte
+      s.docs.forEach((d) => lista.push(Object.assign({ id: d.id }, d.data())));
+      incidenciasPorProyecto.set(pid, lista);
+    }
+  } catch (err) { if (pid === actual && $("#listaIncidencias")) $("#listaIncidencias").innerHTML = `<p class="planos-vacio">${esc(errorTexto(err))}</p>`; return; }
+  pintarIncidencias(pid);
+}
+
+function pintarIncidencias(pid) {
+  const caja = $("#listaIncidencias");
+  if (!caja || pid !== actual) return;
+  const todas = incidenciasPorProyecto.get(pid) || [];
+  const p = proyectos.find((x) => x.id === pid);
+  if (!todas.length) {
+    caja.innerHTML = `<p class="planos-vacio">${p && puedeSubir(p)
+      ? "Todavía no hay incidencias. Abra una hoja, elija «Incidencia» y marque el punto sobre el plano."
+      : "Todavía no hay incidencias en este proyecto."}</p>`;
+    return;
+  }
+  const f = filtroIncDe(pid);
+  const responsables = [...new Set(todas.map((i) => i.responsable).filter(Boolean))].sort();
+  const hojasInc = [...new Set(todas.map((i) => i.hojaNumero))].sort(naturales);
+  const pendientes = todas.filter((i) => i.estado === "Abierta" || i.estado === "En curso").length;
+  const vencidas = todas.filter(incVencida).length;
+  caja.innerHTML = `
+    <p class="planos-meta">${pendientes} ${pendientes === 1 ? "pendiente" : "pendientes"} de ${todas.length} · ${vencidas ? `<span class="visor__vence">${vencidas} ${vencidas === 1 ? "vencida" : "vencidas"}</span>` : "ninguna vencida"}</p>
+    <div class="planos-filtros planos-filtros--inc" role="search">
+      <input type="search" data-fi="q" value="${esc(f.q)}" placeholder="Buscar por título, ID (#3) o descripción" aria-label="Buscar incidencias">
+      <select data-fi="estado" aria-label="Filtrar por estado">
+        <option value="pendientes"${f.estado === "pendientes" ? " selected" : ""}>Pendientes</option>
+        <option value=""${f.estado === "" ? " selected" : ""}>Todos los estados</option>
+        ${Object.keys(ESTADOS_INC).map((s) => `<option${s === f.estado ? " selected" : ""}>${s}</option>`).join("")}</select>
+      <select data-fi="resp" aria-label="Filtrar por responsable"><option value="">Todos los responsables</option>
+        <option value="-"${f.resp === "-" ? " selected" : ""}>Sin asignar</option>
+        ${yo() && responsables.includes(yo()) ? `<option value="${esc(yo())}"${f.resp === yo() ? " selected" : ""}>Asignadas a mí</option>` : ""}
+        ${responsables.filter((r) => r !== yo()).map((r) => `<option${r === f.resp ? " selected" : ""}>${esc(r)}</option>`).join("")}</select>
+      <select data-fi="hoja" aria-label="Filtrar por hoja"><option value="">Todas las hojas</option>${hojasInc.map((h) => `<option${h === f.hoja ? " selected" : ""}>${esc(h)}</option>`).join("")}</select>
+      <label class="planos-filtros__casilla"><input type="checkbox" data-fi="vencidas"${f.vencidas ? " checked" : ""}> Solo vencidas</label>
+    </div>
+    <div id="tablaIncidencias"></div>`;
+  pintarTablaIncidencias(pid);
+}
+
+function pintarTablaIncidencias(pid) {
+  const caja = $("#tablaIncidencias");
+  if (!caja || pid !== actual) return;
+  const todas = incidenciasPorProyecto.get(pid) || [];
+  const f = filtroIncDe(pid);
+  const q = sinTildes(f.q.trim()).replace(/^#/, "");
+  const lista = todas
+    .filter((i) => !f.estado || (f.estado === "pendientes" ? (i.estado === "Abierta" || i.estado === "En curso") : i.estado === f.estado))
+    .filter((i) => !f.resp || (f.resp === "-" ? !i.responsable : i.responsable === f.resp))
+    .filter((i) => !f.hoja || i.hojaNumero === f.hoja)
+    .filter((i) => !f.vencidas || incVencida(i))
+    .filter((i) => !q || String(i.numero) === q || sinTildes(i.titulo).includes(q) || sinTildes(i.descripcion).includes(q) || i.id.toLowerCase() === q)
+    .sort((a, b) => b.numero - a.numero);
+  if (!lista.length) { caja.innerHTML = `<p class="planos-vacio">Ninguna incidencia coincide con la búsqueda o los filtros.</p>`; return; }
+  const fechaCorta = (t) => { const d = fecha(t); return d ? d.toLocaleDateString("es-CO", { day: "numeric", month: "short", year: "numeric" }) : ""; };
+  caja.innerHTML = `<p class="planos-meta">Mostrando ${lista.length} de ${todas.length}</p>
+    <div class="tabla-envoltura"><table class="tabla tabla--admin planos-tabla-inc">
+      <thead><tr><th>ID</th><th>Título</th><th>Hoja</th><th>Estado</th><th>Responsable</th><th>Fecha límite</th><th>Actualizada</th></tr></thead>
+      <tbody>${lista.map((i) => `<tr data-inc="${esc(i.id)}" title="Abrir en la hoja">
+        <td>#${i.numero}</td>
+        <td><button type="button" class="planos-inc-ver">${esc(i.titulo)}</button>${i.descripcion ? `<br><small>${esc(i.descripcion.length > 90 ? i.descripcion.slice(0, 90) + "…" : i.descripcion)}</small>` : ""}</td>
+        <td>${esc(i.hojaNumero)}</td>
+        <td><span class="planos-estado-inc" style="--c:${ESTADOS_INC[i.estado] || "#999"}">${esc(i.estado)}</span></td>
+        <td>${i.responsable ? esc(i.responsable) : "<small>Sin asignar</small>"}</td>
+        <td>${i.fechaLimite ? `<span class="${incVencida(i) ? "visor__vence" : ""}">${esc(i.fechaLimite)}${incVencida(i) ? " · vencida" : ""}</span>` : "<small>—</small>"}</td>
+        <td><small>${esc(i.actualizadoPor || i.creadoPor)}<br>${esc(fechaCorta(i.actualizado || i.creado))}</small></td>
+      </tr>`).join("")}</tbody>
+    </table></div>`;
+}
+
+function filtroIncidencias(e) {
+  const c = e.target.closest("[data-fi]");
+  if (!c || !actual) return;
+  filtroIncDe(actual)[c.dataset.fi] = c.type === "checkbox" ? c.checked : c.value;
+  pintarTablaIncidencias(actual);
+}
+
+async function verIncidencia(e) {
+  const fila = e.target.closest("tr[data-inc]");
+  if (!fila || !actual) return;
+  const pid = actual;
+  const i = (incidenciasPorProyecto.get(pid) || []).find((x) => x.id === fila.dataset.inc);
+  if (!i) return;
+  if (!hojasPorProyecto.has(pid)) await cargarHojas(pid);
+  const h = (hojasPorProyecto.get(pid) || []).find((x) => x.id === i.hoja);
+  if (!h) { estado(`La hoja ${i.hojaNumero} de la incidencia #${i.numero} ya no está disponible.`, "error"); return; }
+  await abrirHoja(pid, h, i.id);
 }
 
 async function accionHoja(e) {
@@ -325,7 +462,7 @@ async function subirPlanos(p) {
 function pintar() {
   pintarLista();
   pintarDetalle();
-  if (actual) cargarHojas(actual);
+  if (actual) { cargarHojas(actual); cargarIncidencias(actual); }
   $("#bloqueCrear").hidden = !puedeCrear;
   $("#avisoSinPlan").hidden = puedeCrear;
 }
@@ -407,8 +544,10 @@ function enlazar() {
   const det = $("#detalleProyecto");
   det.addEventListener("submit", (e) => { if (e.target.id === "formInvitar") { e.preventDefault(); invitar(e.target); } });
   det.addEventListener("input", filtroHojas);
+  det.addEventListener("input", filtroIncidencias);
   det.addEventListener("click", accionHoja);
   det.addEventListener("click", verHoja);
+  det.addEventListener("click", verIncidencia);
   det.addEventListener("change", async (e) => {
     const sel = e.target.closest(".planos-funcion");
     if (!sel) return;
