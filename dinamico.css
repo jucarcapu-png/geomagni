@@ -227,3 +227,11 @@
   .obra .trazo { stroke-dashoffset: 0 !important; }
   .obra .tren { display: none; }
 }
+
+/* Imágenes renderizadas (img/obras) y página Línea visual */
+.ilustrada__img img.obra-foto { width: 100%; height: 100%; object-fit: cover; display: block; }
+.obra-foto--portada { width: 100%; max-width: 560px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 18px; box-shadow: 0 24px 60px rgba(20, 6, 36, .45); margin-inline: auto; display: block; }
+.anio { display: grid; grid-template-columns: 1.3fr 1fr; gap: 48px; align-items: center; }
+.anio__imagen { width: 100%; height: auto; border-radius: 16px; box-shadow: var(--sombra); display: block; }
+.anio__pendiente { aspect-ratio: 16 / 9; border: 2px dashed var(--gris-200); border-radius: 16px; display: grid; place-items: center; color: var(--gris-600); font-family: var(--f-titulo); }
+@media (max-width: 980px) { .anio { grid-template-columns: 1fr; gap: 28px; } }

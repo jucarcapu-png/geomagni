@@ -390,3 +390,18 @@ def modelo_ventana():
     """Contenido de la ventana de TRAMA: viaducto en el área de modelo (coordenadas de la ilustración 520×300)."""
     cam = Camara(*CAM_VENTANA)
     return "".join(_escena_viaducto(cam, "#FFFFFF", MORADO_CLARO, NARANJA, MORADO_CLARO, .18))
+
+
+# ---------------------------------------------------------------- imágenes renderizadas (si existen)
+import os as _os
+_RAIZ = _os.path.dirname(_os.path.abspath(__file__))
+
+
+def imagen(ranura, respaldo_svg, alt, ancho=1280, alto=720, clase="obra-foto", prioridad=False):
+    """Usa img/obras/<ranura>.webp o .jpg si existe (render o imagen propia); si no, el dibujo SVG de respaldo."""
+    for ext in ("webp", "jpg", "png"):
+        ruta = "img/obras/%s.%s" % (ranura, ext)
+        if _os.path.exists(_os.path.join(_RAIZ, ruta)):
+            carga = 'fetchpriority="high"' if prioridad else 'loading="lazy" decoding="async"'
+            return '<img src="%s" alt="%s" width="%d" height="%d" class="%s" %s>' % (ruta, alt, ancho, alto, clase, carga)
+    return respaldo_svg

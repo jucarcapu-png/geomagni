@@ -150,6 +150,7 @@ PIE = """<footer class="pie">
         <ul>
           <li><a href="nosotros.html">Nosotros</a></li>
           <li><a href="trabaja.html">Trabaja con nosotros</a></li>
+          <li><a href="linea-visual.html">Línea visual</a></li>
           <li><a href="contacto.html">Contacto</a></li>
           <li><a href="https://maps.google.com/?cid=5760429019215893004" target="_blank" rel="noopener">Ubicación en Google Maps</a></li>
           <li><a href="privacidad.html">Tratamiento de datos</a></li>
@@ -268,12 +269,12 @@ JSON_LD = """
 # ---------------------------------------------------------------- INICIO
 def p_inicio():
     tarjetas = [
-        ("productos.html#trama", IL.viaducto(), "TRAMA", "Plataforma BIM propia para modelar, documentar y gestionar el proyecto en un mismo entorno."),
-        ("productos.html#bim", IL.disciplinas(), "Modelación BIM", "Modelos coordinados con niveles, ejes, vistas y planos listos para construir."),
-        ("productos.html#estructural", IL.arco(), "Diseño estructural", "Análisis y diseño de estructuras con memorias de cálculo trazables."),
-        ("productos.html#coordinacion", IL.interferencias(), "Coordinación técnica", "Disciplinas integradas e incidencias con origen, estado y responsable."),
-        ("productos.html#software", IL.alineamiento(), "Software a la medida", "Automatización e intercambio de datos CAD y BIM para su equipo."),
-        ("productos.html#capacitacion", IL.tunel(), "Consultoría y capacitación", "Acompañamiento para adoptar flujos de trabajo digitales y BIM."),
+        ("productos.html#trama", IL.imagen("trama", IL.viaducto(), "Viaducto ferroviario de arcos modelado en TRAMA"), "TRAMA", "Plataforma BIM propia para modelar, documentar y gestionar el proyecto en un mismo entorno."),
+        ("productos.html#bim", IL.imagen("bim", IL.disciplinas(), "Estación en corte con estructura e instalaciones por disciplina"), "Modelación BIM", "Modelos coordinados con niveles, ejes, vistas y planos listos para construir."),
+        ("productos.html#estructural", IL.imagen("estructural", IL.arco(), "Puente en arco de concreto de gran luz"), "Diseño estructural", "Análisis y diseño de estructuras con memorias de cálculo trazables."),
+        ("productos.html#coordinacion", IL.imagen("coordinacion", IL.interferencias(), "Coordinación de estructura, ductos y tuberías en una terminal"), "Coordinación técnica", "Disciplinas integradas e incidencias con origen, estado y responsable."),
+        ("productos.html#software", IL.imagen("software", IL.alineamiento(), "Intercambio vial de varios niveles"), "Software a la medida", "Automatización e intercambio de datos CAD y BIM para su equipo."),
+        ("productos.html#capacitacion", IL.imagen("capacitacion", IL.tunel(), "Megacolegio contemporáneo con parque"), "Consultoría y capacitación", "Acompañamiento para adoptar flujos de trabajo digitales y BIM."),
     ]
     cards = "\n".join("""        <article class="ilustrada">
           <div class="ilustrada__img">%s</div>
@@ -379,7 +380,7 @@ def p_inicio():
 %(franja)s"""
     palabras = ["Modelación BIM", "Diseño estructural", "Gestión de proyectos", "Coordinación técnica", "Software a la medida", "DWG y DXF", "Planos y documentación", "Capacitación"]
     cinta = "".join("<span>%s</span>" % w for w in palabras * 2)
-    cuerpo = cuerpo % {"cards": cards, "ventana": ventana_trama(), "portada": IL.portada(), "franja": FRANJA, "cinta": cinta}
+    cuerpo = cuerpo % {"cards": cards, "ventana": ventana_trama(), "portada": IL.imagen("portada", IL.portada(), "Puente atirantado, viaducto ferroviario y rampa que se cruzan sobre el agua", 1600, 1200, "obra-foto obra-foto--portada", True), "franja": FRANJA, "cinta": cinta}
     documento("index.html", "GEOMAGNI TECNOLOGÍAS · Ingeniería, BIM y software para proyectos",
               "GEOMAGNI TECNOLOGÍAS S.A.S., Cartagena, Colombia: gestión de proyectos, modelación BIM, diseño estructural, software a la medida y TRAMA, nuestra plataforma BIM.",
               cuerpo, JSON_LD)
@@ -387,22 +388,22 @@ def p_inicio():
 # ---------------------------------------------------------------- PRODUCTOS
 def p_productos():
     servicios = [
-        ("gestion", "gestion", IL.atirantado(), "Consultoría y gestión de proyectos",
+        ("gestion", "gestion", IL.imagen("gestion", IL.atirantado(), "Puente atirantado en construcción por voladizos sucesivos"), "Consultoría y gestión de proyectos",
          "Planeación, control y seguimiento de proyectos de construcción e infraestructura con criterios claros.",
          ["Definición de alcance y estructura de desglose del trabajo", "Programación y control de avance", "Presupuesto y control de costos", "Matriz de responsables e informes de estado"]),
-        ("bim", "bim", IL.disciplinas(), "Modelación BIM",
+        ("bim", "bim", IL.imagen("bim", IL.disciplinas(), "Estación en corte con estructura e instalaciones por disciplina"), "Modelación BIM",
          "Modelos de información de arquitectura y estructura listos para revisar, cuantificar y construir.",
          ["Modelos 3D por disciplina", "Niveles, ejes, plantas, alzados y secciones", "Planos y cuadros de cantidades", "Intercambio con archivos DWG y DXF"]),
-        ("estructural", "estructura", IL.arco(), "Análisis y diseño estructural",
+        ("estructural", "estructura", IL.imagen("estructural", IL.arco(), "Puente en arco de concreto de gran luz"), "Análisis y diseño estructural",
          "Diseño de estructuras con memorias de cálculo trazables, conforme a la normativa colombiana aplicable.",
          ["Modelación y análisis estructural", "Diseño de elementos en concreto y acero", "Memorias de cálculo y planos", "Revisión de diseños existentes"]),
-        ("coordinacion", "coordinacion", IL.interferencias(), "Coordinación técnica",
+        ("coordinacion", "coordinacion", IL.imagen("coordinacion", IL.interferencias(), "Coordinación de estructura, ductos y tuberías en una terminal"), "Coordinación técnica",
          "Integración de disciplinas para que cada cambio tenga origen, estado y responsable.",
          ["Detección de interferencias", "Gestión de incidencias", "Reuniones de coordinación con actas", "Control de versiones de la información"]),
-        ("software", "software", IL.alineamiento(), "Software a la medida",
+        ("software", "software", IL.imagen("software", IL.alineamiento(), "Intercambio vial de varios niveles"), "Software a la medida",
          "Herramientas para el sector diseñadas a partir de su forma de trabajar.",
          ["Automatización de tareas repetitivas", "Conversión e intercambio de datos CAD/BIM", "Aplicaciones técnicas de escritorio", "Integración con sus herramientas actuales"]),
-        ("capacitacion", "consultoria", IL.tunel(), "Consultoría tecnológica y capacitación",
+        ("capacitacion", "consultoria", IL.imagen("capacitacion", IL.tunel(), "Megacolegio contemporáneo con parque"), "Consultoría tecnológica y capacitación",
          "Acompañamiento para que su equipo adopte flujos de trabajo digitales y BIM.",
          ["Diagnóstico de procesos", "Estándares y plantillas", "Capacitación del equipo", "Acompañamiento en el primer proyecto"]),
     ]
@@ -1270,9 +1271,46 @@ def p_ayuda():
     documento("ayuda.html", "Centro de ayuda · GEOMAGNI TECNOLOGÍAS",
               "Requisitos, instalación, primer inicio de sesión y solución de problemas de TRAMA.", cuerpo)
 
+# ---------------------------------------------------------------- LÍNEA VISUAL: una imagen por año
+# Para agregar un año: ponga la imagen en img/anios/<año>.jpg y una entrada al comienzo de esta lista.
+LINEA_VISUAL = [
+    {"anio": 2027, "titulo": "El punto de encuentro",
+     "imagen": "img/anios/2027.jpg",
+     "resumen": "Un corredor ferroviario, una pasarela peatonal y una conducción sobre el agua se cruzan en un solo punto, el punto naranja del símbolo de GEOMAGNI. Junto a ellos, un pabellón de luz ámbar.",
+     "claves": ["Geometría: líneas largas y curvas que convergen en un nodo, como los trazos del símbolo.",
+                "Magnitud: obras de gran escala, vistas desde lejos para que se sienta su tamaño.",
+                "Disciplinas: transporte, estructuras e instalaciones que se encuentran sin chocar.",
+                "Color: el naranja marca el punto de decisión; el morado y el ámbar dan la hora del día."]},
+]
+
+def p_linea_visual():
+    bloques = []
+    for i, e in enumerate(LINEA_VISUAL):
+        existe = os.path.exists(os.path.join(RAIZ, e["imagen"]))
+        visual = ('<img src="%s" alt="%s" width="1671" height="941" class="anio__imagen" loading="%s">' % (e["imagen"], e["titulo"], "eager" if i == 0 else "lazy")
+                  if existe else '<div class="anio__pendiente">Imagen %d pendiente</div>' % e["anio"])
+        claves = "".join("<li>%s</li>" % c for c in e["claves"])
+        bloques.append("""  <section class="seccion%s" id="a%d">
+    <div class="contenedor anio">
+      <div class="anio__visual">%s</div>
+      <div class="anio__texto">
+        <p class="etiqueta etiqueta--morada">Presentación %d</p>
+        <h2>%s</h2>
+        <p>%s</p>
+        <ul class="lista-chequeo lista-chequeo--clara">%s</ul>
+      </div>
+    </div>
+  </section>""" % (" seccion--suave" if i % 2 else "", e["anio"], visual, e["anio"], e["titulo"], e["resumen"], claves))
+    cuerpo = encabezado("Línea visual", "Línea visual",
+                        "Una imagen por año",
+                        "Cada año GEOMAGNI presenta una imagen que resume cómo ve la unión entre geometría y magnitud. Aquí quedan todas, con lo que significa cada una.")
+    cuerpo += "\n".join(bloques) + "\n" + FRANJA
+    documento("linea-visual.html", "Línea visual · GEOMAGNI TECNOLOGÍAS",
+              "La imagen de cada año de GEOMAGNI y la arquitectura que representa.", cuerpo)
+
 # ---------------------------------------------------------------- MAPA DEL SITIO (WEB-013)
 PAGINAS_PUBLICAS = ["index.html", "productos.html", "planes.html", "descargas.html", "novedades.html", "ayuda.html", "nosotros.html",
-                    "trabaja.html", "contacto.html", "inscripcion.html", "terminos.html", "privacidad.html"]
+                    "trabaja.html", "contacto.html", "inscripcion.html", "terminos.html", "privacidad.html", "linea-visual.html"]
 
 def mapa_del_sitio():
     import datetime
@@ -1288,6 +1326,6 @@ def mapa_del_sitio():
 if __name__ == "__main__":
     print("Generando páginas:")
     p_inicio(); p_productos(); p_planes(); p_descargas(); p_nosotros(); p_trabaja(); p_contacto(); p_privacidad(); p_terminos()
-    p_inscripcion(); p_ingresar(); p_cuenta(); p_planos(); p_admin(); p_novedades(); p_ayuda()
+    p_inscripcion(); p_ingresar(); p_cuenta(); p_planos(); p_admin(); p_novedades(); p_ayuda(); p_linea_visual()
     mapa_del_sitio()
     print("Listo.")
