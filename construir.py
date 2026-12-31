@@ -1306,8 +1306,8 @@ def p_cuenta():
               <label for="sugTexto">Cuéntenos</label>
               <textarea id="sugTexto" name="texto" rows="5" maxlength="2000" required placeholder="Qué necesita, para qué le serviría y en qué proyecto lo usaría. Si no es sobre un producto concreto, elija «ninguno en particular»."></textarea>
             </div>
-            <label class="casilla"><input type="checkbox" id="sugPublica" checked> Publicarla para que la vean los demás</label>
-            <p class="nota">Si la deja sin marcar, nos llega solo a nosotros. Si la publica, saldrá con su nombre y su cargo.</p>
+            <label class="casilla"><input type="checkbox" id="sugPublica" checked> Pedir que se publique para que la vean los demás</label>
+            <p class="nota">Si la deja sin marcar, nos llega solo a nosotros. Si pide publicarla, la revisamos antes y, cuando la aprobemos, sale en <a href="ideas.html">Ideas</a> con su nombre y su cargo. Mientras tanto solo la vemos nosotros.</p>
             <button class="boton boton--naranja" type="submit">Enviar</button>
             <p class="aviso" data-aviso hidden></p>
           </form>

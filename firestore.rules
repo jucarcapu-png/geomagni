@@ -329,6 +329,10 @@ service cloud.firestore {
     // Escribir exige sesion con correo confirmado. El autor elige si es publica.
     // Decision del usuario (31/12/2026): una publica sale sin revision previa;
     // el administrador puede ocultarla o borrarla despues.
+    // WEB-044: sugerencias, ideas y quejas de quien tiene cuenta con el correo confirmado.
+    // Decision del usuario (31/12/2026): una sugerencia nunca nace visible. El autor dice si
+    // quiere que se publique (pidePublica) y GEOMAGNI la aprueba desde la bandeja (publica).
+    // Por eso create exige publica == false: ni el autor ni nadie puede saltarse la revision.
     match /sugerencias/{id} {
       allow read: if resource.data.publica == true
         || (request.auth != null && request.auth.uid == resource.data.uid)
@@ -341,7 +345,8 @@ service cloud.firestore {
         && request.resource.data.texto is string
         && request.resource.data.texto.size() >= 10
         && request.resource.data.texto.size() <= 2000
-        && request.resource.data.publica is bool
+        && request.resource.data.publica == false
+        && request.resource.data.pidePublica is bool
         && texto(request.resource.data.nombre, 120)
         && texto(request.resource.data.cargo, 120)
         && texto(request.resource.data.empresa, 120)
@@ -350,8 +355,8 @@ service cloud.firestore {
         && request.resource.data.respondida == false
         && request.resource.data.creada == request.time
         && request.resource.data.keys().hasOnly(['uid', 'nombre', 'cargo', 'empresa', 'perfil',
-                                                  'tipo', 'producto', 'texto', 'publica', 'creada',
-                                                  'respuesta', 'respondida']);
+                                                  'tipo', 'producto', 'texto', 'publica', 'pidePublica',
+                                                  'creada', 'respuesta', 'respondida']);
       // Solo el administrador responde u oculta; el texto original no se toca.
       allow update: if admin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['respuesta', 'respondida', 'publica'])

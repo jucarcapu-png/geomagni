@@ -158,8 +158,10 @@ h3 { letter-spacing: -.012em; }
   padding: 5px 10px; border-radius: 999px; background: rgba(107,47,160,.1); color: var(--morado); }
 .idea__tipo--queja { background: rgba(242,118,11,.14); color: var(--naranja-osc); }
 .idea__rol { color: var(--gris-600); font-size: .88rem; }
-.idea__privada { font-family: var(--f-mono); font-size: .54rem; letter-spacing: .14em; text-transform: uppercase;
+.idea__privada, .idea__revision { font-family: var(--f-mono); font-size: .54rem; letter-spacing: .14em; text-transform: uppercase;
   padding: 4px 9px; border-radius: 999px; border: 1px dashed var(--linea); color: var(--gris-600); margin-left: auto; }
+/* WEB-044: pidió publicarse y espera nuestra aprobación. */
+.idea__revision { border: 1px solid rgba(242,118,11,.34); background: rgba(242,118,11,.1); color: var(--naranja-osc); }
 .idea__texto { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .idea__respuesta { margin: 12px 0 0; padding: 12px 14px; border-left: 3px solid var(--naranja);
   background: var(--gris-050); border-radius: 0 10px 10px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -178,3 +180,4 @@ h3 { letter-spacing: -.012em; }
   .planos-miembros select { width: 100%; max-width: 100%; }
   .planos-miembros td:last-child { grid-column: 1 / -1; justify-self: start; }
 }
+

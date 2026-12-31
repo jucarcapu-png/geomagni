@@ -253,9 +253,11 @@ async function iniciar() {
   });
 
   // ---------- Sugerencias, ideas y quejas (WEB-044) ----------
-  // Escribir exige cuenta con correo confirmado. El autor elige publica o privada.
-  // Decision del usuario (31/12/2026): una publica sale sin revision previa.
-  // Por eso TODO lo que escribe una persona se pinta con textContent, nunca como HTML.
+  // Escribir exige cuenta con correo confirmado. El autor pide que se publique o la deja privada.
+  // Decision del usuario (31/12/2026): ninguna sale a la pagina sin que el la apruebe antes, asi que
+  // se guarda con publica en falso y pidePublica con lo que pidio el autor; aprobarla pone publica en
+  // cierto desde la bandeja. Aun asi, TODO lo que escribe una persona se pinta con textContent, nunca
+  // como HTML: la revision es de contenido, no de seguridad.
   const PERFIL_NOMBRE = { profesional: "Profesional", empresa: "Empresa", estudiante: "Estudiante" };
   const TIPO_NOMBRE = { idea: "Idea", sugerencia: "Sugerencia", queja: "Queja" };
   const PRODUCTO_NOMBRE = { trama: "TRAMA", servicios: "Servicios de ingeniería",
@@ -289,11 +291,13 @@ async function iniciar() {
       pr.textContent = PRODUCTO_NOMBRE[d.producto] || d.producto;
       cab.append(pr);
     }
+    // Sin publicar: o espera la aprobacion, o el autor la dejo privada. Las de antes del
+    // cambio no tienen pidePublica y eran privadas.
     if (!d.publica) {
-      const priv = document.createElement("span");
-      priv.className = "idea__privada";
-      priv.textContent = "Privada";
-      cab.append(priv);
+      const marca = document.createElement("span");
+      marca.className = d.pidePublica ? "idea__revision" : "idea__privada";
+      marca.textContent = d.pidePublica ? "En revisión" : "Privada";
+      cab.append(marca);
     }
     const txt = document.createElement("p");
     txt.className = "idea__texto";
@@ -391,11 +395,14 @@ async function iniciar() {
             uid: user.uid, nombre: quien.nombre, cargo: quien.cargo, empresa: quien.empresa,
             perfil: quien.perfil, tipo: $("#sugTipo", form).value,
             producto: $("#sugProducto", form).value, texto: texto,
-            publica: $("#sugPublica", form).checked, creada: F.serverTimestamp(),
+            publica: false, pidePublica: $("#sugPublica", form).checked, creada: F.serverTimestamp(),
             respuesta: "", respondida: false
           });
+          const pidio = $("#sugPublica", form).checked;
           form.reset();
-          avisar(form, "Gracias. Lo leemos y le respondemos.", "exito");
+          avisar(form, pidio
+            ? "Gracias. La revisamos y, si la aprobamos, saldrá en Ideas con su nombre."
+            : "Gracias. Nos llega solo a nosotros; la leemos y le respondemos.", "exito");
           await misSugerencias(user);
         } catch (e) {
           avisar(form, mensajeError(e), "error");
@@ -429,8 +436,11 @@ async function iniciar() {
     const vigentes = datos.usuarios.filter((u) => datos.lic[u.id] && vencimiento(datos.lic[u.id]) > hoy).length;
     const nuevos = datos.mensajes.filter((m) => m.estado === "nuevo").length;
     const sinResponder = datos.sugerencias.filter((s) => !s.respondida).length;
+    // Quien pidio que se publicara su idea y espera la aprobacion (WEB-044).
+    const porAprobar = datos.sugerencias.filter((s) => s.pidePublica && !s.publica).length;
     $("#cifrasAdmin").innerHTML = [["Inscritos", datos.usuarios.length], ["Licencias vigentes", vigentes],
-      ["Mensajes nuevos", nuevos], ["Ideas sin responder", sinResponder], ["Compras", datos.pedidos.length]]
+      ["Mensajes nuevos", nuevos], ["Ideas por aprobar", porAprobar], ["Ideas sin responder", sinResponder],
+      ["Compras", datos.pedidos.length]]
       .map(([t, n]) => `<div><strong>${n}</strong><span>${t}</span></div>`).join("");
     let vista = "inscritos";
     const pintar = () => {
@@ -476,14 +486,14 @@ async function iniciar() {
           .sort((a, b) => (b.creada ? b.creada.toMillis() : 0) - (a.creada ? a.creada.toMillis() : 0));
         caja.innerHTML = filas.length ? `<ul class="lista-equipos">${filas.map((s) => `<li><span>
           <strong>${TN[s.tipo] || esc(s.tipo)} · ${esc(s.nombre)}</strong>
-          <small>${fecha(s.creada)} · ${esc([s.cargo, s.empresa].filter(Boolean).join(" · ") || "—")} · sobre ${PN[s.producto] || "—"} · ${s.publica ? "pública" : "privada"}</small>
+          <small>${fecha(s.creada)} · ${esc([s.cargo, s.empresa].filter(Boolean).join(" · ") || "—")} · sobre ${PN[s.producto] || "—"} · ${s.publica ? "publicada" : (s.pidePublica ? "pidió publicarse" : "privada")}</small>
           <p style="margin:6px 0 0">${esc(s.texto)}</p>
           ${s.respondida && s.respuesta ? `<p class="idea__respuesta" style="margin:8px 0 0">${esc(s.respuesta)}</p>` : ""}
           <details style="margin-top:8px"><summary>${s.respondida ? "Cambiar la respuesta" : "Responder"}</summary>
             <textarea class="admin-respuesta" data-id="${s.id}" rows="3" maxlength="2000" style="width:100%;margin-top:6px">${esc(s.respuesta || "")}</textarea>
             <button class="boton boton--morado admin-responder" type="button" data-id="${s.id}">Guardar respuesta</button>
           </details></span>
-          <button class="boton boton--contorno-oscuro admin-publica" type="button" data-id="${s.id}">${s.publica ? "Quitar de Ideas" : "Publicar en Ideas"}</button>
+          <button class="boton ${s.publica ? "boton--contorno-oscuro" : "boton--morado"} admin-publica" type="button" data-id="${s.id}">${s.publica ? "Quitar de Ideas" : (s.pidePublica ? "Aprobar y publicar" : "Publicar en Ideas")}</button>
           </li>`).join("")}</ul>`
           : '<p class="ayuda">Todavía nadie ha escrito.</p>';
       } else if (vista === "visitas") {
