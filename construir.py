@@ -1279,8 +1279,8 @@ LINEA_VISUAL = [
      "resumen": "Un corredor ferroviario, una pasarela peatonal y una conducción sobre el agua se cruzan en un solo punto, el punto naranja del símbolo de GEOMAGNI. Junto a ellos, un pabellón de luz ámbar.",
      "claves": ["Geometría: líneas largas y curvas que convergen en un nodo, como los trazos del símbolo.",
                 "Magnitud: obras de gran escala, vistas desde lejos para que se sienta su tamaño.",
-                "Disciplinas: transporte, estructuras e instalaciones que se encuentran sin chocar.",
-                "Color: el naranja marca el punto de decisión; el morado y el ámbar dan la hora del día."]},
+                "Disciplinas: tren, peatones y conducción de servicios, a distintas alturas, con vacíos que dejan leer cada dirección.",
+                "Luz y color: atardecer cálido sobre hormigón claro y agua azul profundo, con el ámbar del pabellón como único acento."]},
 ]
 
 def p_linea_visual():

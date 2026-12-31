@@ -1,12 +1,12 @@
 # Pedido de imágenes para la web de GEOMAGNI (línea visual 2027)
 
-Para ChatGPT: genera estas 8 imágenes. Son renders arquitectónicos fotorrealistas, no ilustraciones ni dibujos de línea. Deben verse de la misma familia que la portada 2027 de TRAMA, «El punto de encuentro»: obras de gran escala que se cruzan en un punto naranja, hora azul con luz cálida.
+Para ChatGPT: genera estas 8 imágenes. Son renders arquitectónicos fotorrealistas, no ilustraciones ni dibujos de línea. Deben verse de la misma familia que la portada 2027 de TRAMA, «El punto de encuentro»: obras de gran escala que se cruzan en un punto de encuentro, con luz cálida de atardecer. La referencia está en el repositorio de TRAMA, rama `referencias/inicio-trama-2027`, archivo `referencias/portada_2027_master.jpg`.
 
 ## Estilo común (agrégalo a cada imagen)
 
-Render arquitectónico fotorrealista, hora azul con luz cálida, gran escala, arquitectura elegante y contemporánea, acentos naranja intenso y tonos morado profundo en el cielo, sin texto, sin logotipos, sin personas reconocibles.
+Render arquitectónico fotorrealista, vista aérea, luz cálida de atardecer sobre hormigón claro y agua azul profundo, gran escala, arquitectura elegante y contemporánea, un solo acento de luz ámbar o naranja, sin texto, sin logotipos, sin personas reconocibles.
 
-Colores de marca de referencia: morado #3A195B y #5B2A86, naranja #FF7400, ámbar #FFB273.
+Acento de marca: naranja #FF7400 y ámbar #FFB273. El morado de GEOMAGNI (#5B2A86) queda para el sitio, no para la escena.
 
 ## Imágenes
 
