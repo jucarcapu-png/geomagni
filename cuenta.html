@@ -58,6 +58,7 @@
         </div>
       </div>
       <a href="capacidades.html">Capacidades</a>
+      <a href="ideas.html">Ideas</a>
       <a href="planes.html">Planes</a>
       <a href="descargas.html">Descargas</a>
       <a href="nosotros.html">Nosotros</a>
@@ -115,6 +116,30 @@
         </div>
       </div>
     </div>
+        <div id="bloqueSugerencias" hidden>
+          <h2>Cuéntenos su idea</h2>
+          <p>Si echa algo en falta en TRAMA, o algo no le funciona como esperaba, escríbanoslo. No asimilamos procesos ajenos: los adaptamos. Usted decide si lo publicamos o si nos llega solo a nosotros.</p>
+          <form id="formSugerencia" class="formulario" novalidate>
+            <div class="campo">
+              <label for="sugTipo">Qué nos escribe</label>
+              <select id="sugTipo" name="tipo">
+                <option value="idea">Una idea</option>
+                <option value="sugerencia">Una sugerencia</option>
+                <option value="queja">Una queja</option>
+              </select>
+            </div>
+            <div class="campo">
+              <label for="sugTexto">Cuéntenos</label>
+              <textarea id="sugTexto" name="texto" rows="5" maxlength="2000" required placeholder="Qué necesita, para qué le serviría y en qué proyecto lo usaría."></textarea>
+            </div>
+            <label class="casilla"><input type="checkbox" id="sugPublica" checked> Publicarla para que la vean los demás</label>
+            <p class="nota">Si la deja sin marcar, nos llega solo a nosotros. Si la publica, saldrá con su nombre y su cargo.</p>
+            <button class="boton boton--naranja" type="submit">Enviar</button>
+            <p class="aviso" data-aviso hidden></p>
+          </form>
+          <h3>Lo que nos ha escrito</h3>
+          <div id="misSugerencias" class="ideas"></div>
+        </div>
   </section>
 
 </main>

@@ -147,3 +147,21 @@ h3 { letter-spacing: -.012em; }
   .cap { grid-template-columns: 1fr; gap: 7px; }
   .cap span { justify-self: start; padding: 5px 11px; }
 }
+
+/* ---------- ideas y sugerencias (WEB-044) ---------- */
+.ideas { display: grid; gap: 12px; margin-top: 16px; }
+.idea { border: 1px solid var(--linea); border-radius: 14px; padding: 18px 20px; background: #fff; }
+.idea--propia { background: var(--gris-050); }
+.idea__cab { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 9px; }
+.idea__cab strong { font-family: var(--f-titulo); font-size: 1rem; }
+.idea__tipo { font-family: var(--f-mono); font-size: .54rem; letter-spacing: .14em; text-transform: uppercase;
+  padding: 5px 10px; border-radius: 999px; background: rgba(107,47,160,.1); color: var(--morado); }
+.idea__tipo--queja { background: rgba(242,118,11,.14); color: var(--naranja-osc); }
+.idea__rol { color: var(--gris-600); font-size: .88rem; }
+.idea__privada { font-family: var(--f-mono); font-size: .54rem; letter-spacing: .14em; text-transform: uppercase;
+  padding: 4px 9px; border-radius: 999px; border: 1px dashed var(--linea); color: var(--gris-600); margin-left: auto; }
+.idea__texto { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.idea__respuesta { margin: 12px 0 0; padding: 12px 14px; border-left: 3px solid var(--naranja);
+  background: var(--gris-050); border-radius: 0 10px 10px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.casilla { display: flex; align-items: center; gap: 9px; margin: 6px 0 2px; }
+.casilla input { width: 18px; height: 18px; accent-color: var(--morado); }

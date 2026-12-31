@@ -246,7 +246,154 @@ async function iniciar() {
     $("#bloqueVerificar").hidden = true;
     $("#bloqueLicencia").hidden = false;
     await pintarLicencia(user);
+    await bloqueSugerencias(user);
   });
+
+  // ---------- Sugerencias, ideas y quejas (WEB-044) ----------
+  // Escribir exige cuenta con correo confirmado. El autor elige publica o privada.
+  // Decision del usuario (31/12/2026): una publica sale sin revision previa.
+  // Por eso TODO lo que escribe una persona se pinta con textContent, nunca como HTML.
+  const PERFIL_NOMBRE = { profesional: "Profesional", empresa: "Empresa", estudiante: "Estudiante" };
+  const TIPO_NOMBRE = { idea: "Idea", sugerencia: "Sugerencia", queja: "Queja" };
+
+  function firma(d) {
+    const partes = [];
+    if (d.cargo) partes.push(d.cargo);
+    if (d.empresa) partes.push(d.empresa);
+    if (!partes.length) partes.push(PERFIL_NOMBRE[d.perfil] || "Profesional");
+    return partes.join(" · ");
+  }
+
+  function tarjetaIdea(d, propia) {
+    const art = document.createElement("article");
+    art.className = "idea" + (propia ? " idea--propia" : "");
+    const cab = document.createElement("div");
+    cab.className = "idea__cab";
+    const tipo = document.createElement("span");
+    tipo.className = "idea__tipo idea__tipo--" + d.tipo;
+    tipo.textContent = TIPO_NOMBRE[d.tipo] || "Idea";
+    const quien = document.createElement("strong");
+    quien.textContent = d.nombre || "Alguien";
+    const rol = document.createElement("span");
+    rol.className = "idea__rol";
+    rol.textContent = firma(d);
+    cab.append(tipo, quien, rol);
+    if (!d.publica) {
+      const priv = document.createElement("span");
+      priv.className = "idea__privada";
+      priv.textContent = "Privada";
+      cab.append(priv);
+    }
+    const txt = document.createElement("p");
+    txt.className = "idea__texto";
+    txt.textContent = d.texto;
+    art.append(cab, txt);
+    if (d.respondida && d.respuesta) {
+      const res = document.createElement("p");
+      res.className = "idea__respuesta";
+      const et = document.createElement("strong");
+      et.textContent = "GEOMAGNI: ";
+      res.append(et, document.createTextNode(d.respuesta));
+      art.append(res);
+    }
+    return art;
+  }
+
+  function porFecha(a, b) {
+    const x = a.creada && a.creada.seconds ? a.creada.seconds : 0;
+    const y = b.creada && b.creada.seconds ? b.creada.seconds : 0;
+    return y - x;
+  }
+
+  // Lista publica de ideas (ideas.html). No exige sesion.
+  async function pintarIdeas() {
+    const lista = $("#listaIdeas");
+    if (!lista) return;
+    try {
+      // Sin orderBy a proposito: un where de igualdad mas un orden pediria indice
+      // compuesto en Firestore. Se ordena aqui, que con este volumen sobra.
+      const q = F.query(F.collection(db, "sugerencias"), F.where("publica", "==", true), F.limit(80));
+      const docs = [];
+      (await F.getDocs(q)).forEach((s) => docs.push(s.data()));
+      lista.textContent = "";
+      if (!docs.length) {
+        const p = document.createElement("p");
+        p.className = "nota-centro";
+        p.textContent = "Todavía no hay ideas publicadas. La suya puede ser la primera.";
+        lista.append(p);
+        return;
+      }
+      docs.sort(porFecha).forEach((d) => lista.append(tarjetaIdea(d, false)));
+    } catch (e) {
+      lista.textContent = "";
+      const p = document.createElement("p");
+      p.className = "nota-centro";
+      p.textContent = "No fue posible cargar las ideas en este momento.";
+      lista.append(p);
+    }
+  }
+
+  async function misSugerencias(user) {
+    const caja = $("#misSugerencias");
+    if (!caja) return;
+    try {
+      const q = F.query(F.collection(db, "sugerencias"), F.where("uid", "==", user.uid), F.limit(50));
+      const docs = [];
+      (await F.getDocs(q)).forEach((s) => docs.push(s.data()));
+      caja.textContent = "";
+      if (!docs.length) {
+        const p = document.createElement("p");
+        p.className = "nota";
+        p.textContent = "Aún no nos ha escrito nada.";
+        caja.append(p);
+        return;
+      }
+      docs.sort(porFecha).forEach((d) => caja.append(tarjetaIdea(d, true)));
+    } catch (e) { /* la lista es un extra: si falla, el formulario sigue sirviendo */ }
+  }
+
+  async function bloqueSugerencias(user) {
+    const caja = $("#bloqueSugerencias");
+    const form = $("#formSugerencia");
+    if (!caja || !form) return;
+    caja.hidden = false;
+    let quien = { nombre: user.displayName || user.email, cargo: "", empresa: "", perfil: "profesional" };
+    try {
+      const d = await F.getDoc(F.doc(db, "usuarios", user.uid));
+      if (d.exists()) {
+        const u = d.data();
+        quien = { nombre: u.nombre || quien.nombre, cargo: u.cargo || "", empresa: u.empresa || "",
+                  perfil: u.perfil || "profesional" };
+      }
+    } catch (e) { /* si no se puede leer el perfil, se firma con lo que da la sesión */ }
+
+    if (!form.dataset.listo) {
+      form.dataset.listo = "1";
+      form.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const texto = $("#sugTexto", form).value.trim();
+        if (texto.length < 10) { avisar(form, "Escriba al menos diez caracteres.", "error"); return; }
+        if (texto.length > 2000) { avisar(form, "El texto no puede pasar de 2000 caracteres.", "error"); return; }
+        ocupado(form, true);
+        try {
+          await F.addDoc(F.collection(db, "sugerencias"), {
+            uid: user.uid, nombre: quien.nombre, cargo: quien.cargo, empresa: quien.empresa,
+            perfil: quien.perfil, tipo: $("#sugTipo", form).value, texto: texto,
+            publica: $("#sugPublica", form).checked, creada: F.serverTimestamp(),
+            respuesta: "", respondida: false
+          });
+          form.reset();
+          avisar(form, "Gracias. Lo leemos y le respondemos.", "exito");
+          await misSugerencias(user);
+        } catch (e) {
+          avisar(form, mensajeError(e), "error");
+        } finally { ocupado(form, false); }
+      });
+    }
+    await misSugerencias(user);
+  }
+
+  pintarIdeas();
 
   // ---------- Panel de administración (WEB-012) ----------
   // La seguridad la dan las reglas de Firestore (función admin()); aquí solo se arma la vista.

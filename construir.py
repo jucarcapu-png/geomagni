@@ -71,6 +71,7 @@ AVISO_TRAMA = """
 
 MENU = [
     ("capacidades.html", "Capacidades"),
+    ("ideas.html", "Ideas"),
     ("planes.html", "Planes"),
     ("descargas.html", "Descargas"),
     ("nosotros.html", "Nosotros"),
@@ -1206,6 +1207,23 @@ def p_capacidades():
               "Todo lo que puede hacer con TRAMA: modelado paramétrico, componentes, planos, render, "
               "CAD, IFC, recorridos y estudio solar, con lo que ya está disponible y lo que viene.", cuerpo)
 
+def p_ideas():
+    cuerpo = encabezado("Ideas", "De quienes usan TRAMA", "Ideas de la gente que lo usa",
+                        "Lo que nos piden, lo que echan en falta y lo que se les ocurre. "
+                        "No asimilamos procesos ajenos: los adaptamos.")
+    cuerpo += """
+  <section class="seccion">
+    <div class="contenedor">
+      <p class="cap-intro">Para escribir hace falta una cuenta con el correo confirmado. Así sabemos quién nos habla y podemos responderle.</p>
+      <p><a class="boton boton--naranja" href="cuenta.html">Escribir una idea</a> <a class="boton boton--contorno" href="inscripcion.html">Crear una cuenta</a></p>
+      <div id="listaIdeas" class="ideas ideas--publica"><p class="nota-centro">Cargando ideas…</p></div>
+    </div>
+  </section>
+"""
+    documento("ideas.html", "Ideas de quienes usan TRAMA · GEOMAGNI TECNOLOGÍAS",
+              "Ideas, sugerencias y quejas de las personas que usan TRAMA, y lo que GEOMAGNI responde.",
+              cuerpo, MODULO_CUENTA)
+
 def p_admin():
     cuerpo = encabezado("Administración", "Solo administrador", "Panel de administración", "Inscritos, licencias, equipos, compras y mensajes del sitio.")
     cuerpo += """
@@ -1266,6 +1284,30 @@ def p_cuenta():
         </div>
       </div>
     </div>
+        <div id="bloqueSugerencias" hidden>
+          <h2>Cuéntenos su idea</h2>
+          <p>Si echa algo en falta en TRAMA, o algo no le funciona como esperaba, escríbanoslo. No asimilamos procesos ajenos: los adaptamos. Usted decide si lo publicamos o si nos llega solo a nosotros.</p>
+          <form id="formSugerencia" class="formulario" novalidate>
+            <div class="campo">
+              <label for="sugTipo">Qué nos escribe</label>
+              <select id="sugTipo" name="tipo">
+                <option value="idea">Una idea</option>
+                <option value="sugerencia">Una sugerencia</option>
+                <option value="queja">Una queja</option>
+              </select>
+            </div>
+            <div class="campo">
+              <label for="sugTexto">Cuéntenos</label>
+              <textarea id="sugTexto" name="texto" rows="5" maxlength="2000" required placeholder="Qué necesita, para qué le serviría y en qué proyecto lo usaría."></textarea>
+            </div>
+            <label class="casilla"><input type="checkbox" id="sugPublica" checked> Publicarla para que la vean los demás</label>
+            <p class="nota">Si la deja sin marcar, nos llega solo a nosotros. Si la publica, saldrá con su nombre y su cargo.</p>
+            <button class="boton boton--naranja" type="submit">Enviar</button>
+            <p class="aviso" data-aviso hidden></p>
+          </form>
+          <h3>Lo que nos ha escrito</h3>
+          <div id="misSugerencias" class="ideas"></div>
+        </div>
   </section>
 """ % {"pronto": PRONTO}
     documento("cuenta.html", "Mi cuenta · GEOMAGNI TECNOLOGÍAS", "Licencia de TRAMA y datos de su cuenta GEOMAGNI.", cuerpo,
@@ -1411,7 +1453,7 @@ def p_linea_visual():
               "La imagen de cada año de GEOMAGNI y la arquitectura que representa.", cuerpo)
 
 # ---------------------------------------------------------------- MAPA DEL SITIO (WEB-013)
-PAGINAS_PUBLICAS = ["index.html", "productos.html", "capacidades.html", "planes.html", "descargas.html", "novedades.html", "ayuda.html", "nosotros.html",
+PAGINAS_PUBLICAS = ["index.html", "productos.html", "capacidades.html", "ideas.html", "planes.html", "descargas.html", "novedades.html", "ayuda.html", "nosotros.html",
                     "trabaja.html", "contacto.html", "inscripcion.html", "terminos.html", "privacidad.html", "linea-visual.html"]
 
 def mapa_del_sitio():
@@ -1428,6 +1470,6 @@ def mapa_del_sitio():
 if __name__ == "__main__":
     print("Generando páginas:")
     p_inicio(); p_productos(); p_planes(); p_descargas(); p_nosotros(); p_trabaja(); p_contacto(); p_privacidad(); p_terminos()
-    p_inscripcion(); p_ingresar(); p_cuenta(); p_planos(); p_capacidades(); p_admin(); p_novedades(); p_ayuda(); p_linea_visual()
+    p_inscripcion(); p_ingresar(); p_cuenta(); p_planos(); p_capacidades(); p_ideas(); p_admin(); p_novedades(); p_ayuda(); p_linea_visual()
     mapa_del_sitio()
     print("Listo.")
