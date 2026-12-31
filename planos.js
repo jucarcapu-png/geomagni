@@ -10,6 +10,18 @@ const esc = (t) => String(t || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_MIEMBROS = 50;
 const FUNCIONES = { admins: "Administrador", editores: "Editor", lectores: "Lector" };
+// WEB-046: rol del interesado segun el PMI y disciplina, hermanados con GPI-001 de TRAMA.
+// Dicen quien es cada uno en el proyecto; lo que puede hacer lo sigue diciendo su funcion.
+const ROLES = { dueno: "Dueño", coordinador: "Coordinador", residente: "Residente",
+                ejecutor: "Ejecutor", disenador: "Diseñador" };
+const DISCIPLINAS = { ninguna: "Sin disciplina", arquitectura: "Arquitectura", estructura: "Estructura",
+                      instalaciones: "Instalaciones", sanitaria: "Sanitaria", electrica: "Eléctrica",
+                      hvac: "HVAC", voz_datos: "Voz y datos", contra_incendio: "Contra incendio",
+                      gas: "Gas", agua_potable: "Agua potable" };
+const rolDe = (p, correo) => (p.roles || {})[correo] || (correo === p.propietarioCorreo ? "dueno" : "ejecutor");
+const discDe = (p, correo) => (p.disciplinas || {})[correo] || "ninguna";
+const opciones = (cat, sel) => Object.keys(cat).map((k) =>
+  `<option value="${k}"${k === sel ? " selected" : ""}>${cat[k]}</option>`).join("");
 const DESCRIPCION_FUNCION = {
   admins: "Invita, cambia funciones y quita miembros",
   editores: "Podrá subir y anotar planos",
@@ -117,7 +129,7 @@ function pintarDetalle() {
     <h3 class="planos-subtitulo">Miembros <span>(${miembros.length} de ${MAX_MIEMBROS})</span></h3>
     <div class="tabla-envoltura">
       <table class="tabla tabla--admin planos-miembros">
-        <thead><tr><th>Correo</th><th>Función</th>${admin ? "<th></th>" : ""}</tr></thead>
+        <thead><tr><th>Correo</th><th>Función</th><th>Rol (PMI)</th><th>Disciplina</th>${admin ? "<th></th>" : ""}</tr></thead>
         <tbody>${miembros.map((m) => {
           const esProp = m.correo === p.propietarioCorreo;
           const editable = admin && !esProp;
@@ -126,6 +138,12 @@ function pintarDetalle() {
             <td>${editable
               ? `<select class="planos-funcion" aria-label="Función de ${esc(m.correo)}">${Object.keys(FUNCIONES).map((k) => `<option value="${k}"${k === m.funcion ? " selected" : ""}>${FUNCIONES[k]}</option>`).join("")}</select>`
               : esc(FUNCIONES[m.funcion])}</td>
+            <td>${admin
+              ? `<select class="planos-rol" aria-label="Rol de ${esc(m.correo)}">${opciones(ROLES, rolDe(p, m.correo))}</select>`
+              : esc(ROLES[rolDe(p, m.correo)] || "")}</td>
+            <td>${admin
+              ? `<select class="planos-disciplina" aria-label="Disciplina de ${esc(m.correo)}">${opciones(DISCIPLINAS, discDe(p, m.correo))}</select>`
+              : esc(DISCIPLINAS[discDe(p, m.correo)] || "")}</td>
             ${admin ? `<td>${editable ? '<button class="boton-texto planos-quitar" type="button">Quitar</button>' : ""}</td>` : ""}
           </tr>`;
         }).join("")}</tbody>
@@ -139,6 +157,10 @@ function pintarDetalle() {
         <div class="campo"><label for="invCorreo">Correo electrónico</label><input id="invCorreo" name="correo" type="email" autocomplete="off" required></div>
         <div class="campo"><label for="invFuncion">Función</label>
           <select id="invFuncion" name="funcion">${Object.keys(FUNCIONES).map((k) => `<option value="${k}"${k === "lectores" ? " selected" : ""}>${FUNCIONES[k]} · ${DESCRIPCION_FUNCION[k]}</option>`).join("")}</select></div>
+        <div class="campo"><label for="invRol">Rol en el proyecto</label>
+          <select id="invRol" name="rol">${opciones(ROLES, "ejecutor")}</select></div>
+        <div class="campo"><label for="invDisciplina">Disciplina</label>
+          <select id="invDisciplina" name="disciplina">${opciones(DISCIPLINAS, "ninguna")}</select></div>
         <button class="boton boton--morado" type="submit">Invitar</button>
       </div>
       <p class="formulario__nota" role="status">La persona verá el proyecto en «Planos» al ingresar con una cuenta GEOMAGNI de ese correo, ya confirmado. Si no tiene cuenta, puede <a href="inscripcion.html">inscribirse</a> sin costo.</p>
@@ -469,8 +491,12 @@ function pintar() {
 
 // Guarda las listas de miembros de un proyecto (solo administradores; las reglas lo comprueban).
 async function guardarMiembros(p, cambios) {
-  const d = Object.assign({ admins: p.admins || [], editores: p.editores || [], lectores: p.lectores || [] }, cambios);
+  const d = Object.assign({ admins: p.admins || [], editores: p.editores || [], lectores: p.lectores || [],
+                            roles: Object.assign({}, p.roles || {}), disciplinas: Object.assign({}, p.disciplinas || {}) }, cambios);
   d.correos = [...d.admins, ...d.editores, ...d.lectores];
+  // un rol o una disciplina de alguien que ya no es miembro no se guarda
+  Object.keys(d.roles).forEach((c) => { if (!d.correos.includes(c)) delete d.roles[c]; });
+  Object.keys(d.disciplinas).forEach((c) => { if (!d.correos.includes(c)) delete d.disciplinas[c]; });
   const datos = Object.assign({}, d, { actualizado: S.F.serverTimestamp() });
   await S.F.updateDoc(S.F.doc(S.db, "proyectos", p.id), datos);
   Object.assign(p, d);
@@ -487,6 +513,8 @@ async function invitar(form) {
   const nota = $(".formulario__nota", form);
   const correo = form.correo.value.trim().toLowerCase();
   const funcion = form.funcion.value;
+  const rol = form.rol ? form.rol.value : "ejecutor";
+  const disciplina = form.disciplina ? form.disciplina.value : "ninguna";
   if (!CORREO.test(correo)) { nota.textContent = "Escriba un correo válido."; nota.className = "formulario__nota error"; form.correo.focus(); return; }
   if ((p.correos || []).includes(correo)) { nota.textContent = "Esa persona ya es miembro del proyecto."; nota.className = "formulario__nota error"; return; }
   if ((p.correos || []).length >= MAX_MIEMBROS) { nota.textContent = "El proyecto ya tiene el máximo de " + MAX_MIEMBROS + " miembros."; nota.className = "formulario__nota error"; return; }
@@ -494,6 +522,8 @@ async function invitar(form) {
   try {
     const c = sinCorreo(p, correo);
     c[funcion] = [...c[funcion], correo];
+    c.roles = Object.assign({}, p.roles || {}, { [correo]: rol });
+    c.disciplinas = Object.assign({}, p.disciplinas || {}, { [correo]: disciplina });
     await guardarMiembros(p, c);
     pintar();
     const n = $("#formInvitar .formulario__nota");
@@ -549,6 +579,21 @@ function enlazar() {
   det.addEventListener("click", verHoja);
   det.addEventListener("click", verIncidencia);
   det.addEventListener("change", async (e) => {
+    const campo = e.target.closest(".planos-rol, .planos-disciplina");
+    if (campo) {
+      const p = proyectos.find((x) => x.id === actual);
+      const correo = campo.closest("tr").dataset.correo;
+      const esRol = campo.classList.contains("planos-rol");
+      const mapa = Object.assign({}, (esRol ? p.roles : p.disciplinas) || {});
+      mapa[correo] = campo.value;
+      campo.disabled = true;
+      try {
+        await guardarMiembros(p, esRol ? { roles: mapa } : { disciplinas: mapa });
+        estado(`${correo}: ${esRol ? ROLES[campo.value] : DISCIPLINAS[campo.value]}.`, "ok");
+        pintar();
+      } catch (err) { estado(errorTexto(err), "error"); pintar(); }
+      return;
+    }
     const sel = e.target.closest(".planos-funcion");
     if (!sel) return;
     const p = proyectos.find((x) => x.id === actual);

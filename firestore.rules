@@ -140,6 +140,17 @@ service cloud.firestore {
         return lic.tipo == 'pago' && lic.vence > request.time;
       }
       function listaCorreos(l) { return l is list && l.size() <= 50; }
+      // WEB-046: rol del interesado segun el PMI y disciplina, hermanado con GPI-001 de TRAMA.
+      // Son informativos: quien puede hacer que lo siguen diciendo admins/editores/lectores.
+      function rolesValidos(d) {
+        return d.get('roles', {}) is map && d.get('roles', {}).size() <= 50
+          && d.get('roles', {}).keys().hasOnly(d.correos)
+          && d.get('roles', {}).values().hasOnly(['dueno', 'coordinador', 'residente', 'ejecutor', 'disenador'])
+          && d.get('disciplinas', {}) is map && d.get('disciplinas', {}).size() <= 50
+          && d.get('disciplinas', {}).keys().hasOnly(d.correos)
+          && d.get('disciplinas', {}).values().hasOnly(['ninguna', 'arquitectura', 'estructura', 'instalaciones',
+               'sanitaria', 'electrica', 'hvac', 'voz_datos', 'contra_incendio', 'gas', 'agua_potable']);
+      }
       function miembrosValidos(d) {
         return listaCorreos(d.admins) && listaCorreos(d.editores) && listaCorreos(d.lectores) && listaCorreos(d.correos)
           && d.correos.size() == d.admins.size() + d.editores.size() + d.lectores.size()
@@ -150,20 +161,24 @@ service cloud.firestore {
       allow read: if (correoVerificado() && yo() in resource.data.correos) || admin();
       allow create: if correoVerificado() && pagoVigente()
         && request.resource.data.keys().hasOnly(['nombre', 'descripcion', 'propietario', 'propietarioCorreo',
-                                                  'admins', 'editores', 'lectores', 'correos', 'creado', 'actualizado'])
+                                                  'admins', 'editores', 'lectores', 'correos', 'creado', 'actualizado',
+                                                  'roles', 'disciplinas'])
         && texto(request.resource.data.nombre, 120) && request.resource.data.nombre.size() > 1
         && texto(request.resource.data.descripcion, 500)
         && request.resource.data.propietario == request.auth.uid
         && request.resource.data.propietarioCorreo == yo()
         && request.resource.data.admins == [yo()] && request.resource.data.editores == [] && request.resource.data.lectores == []
         && request.resource.data.correos == [yo()]
+        && rolesValidos(request.resource.data)
         && request.resource.data.creado == request.time && request.resource.data.actualizado == request.time;
       allow update: if correoVerificado() && yo() in resource.data.admins
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['nombre', 'descripcion', 'admins', 'editores', 'lectores', 'correos', 'actualizado'])
+             .hasOnly(['nombre', 'descripcion', 'admins', 'editores', 'lectores', 'correos', 'actualizado',
+                       'roles', 'disciplinas'])
         && texto(request.resource.data.nombre, 120) && request.resource.data.nombre.size() > 1
         && texto(request.resource.data.descripcion, 500)
         && miembrosValidos(request.resource.data)
+        && rolesValidos(request.resource.data)
         && request.resource.data.actualizado == request.time;
       allow delete: if correoVerificado() && resource.data.propietario == request.auth.uid;
 
