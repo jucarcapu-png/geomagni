@@ -169,3 +169,12 @@ h3 { letter-spacing: -.012em; }
   padding: 4px 9px; border-radius: 999px; background: var(--gris-050); border: 1px solid var(--linea); color: var(--gris-600); }
 .ventana__vista { width: 100%; aspect-ratio: 520 / 300; border-radius: 0 0 10px 10px; }
 .lamina.ventana__vista { border: 0; border-top: 1px solid var(--linea); border-radius: 0 0 10px 10px; }
+
+/* La tabla de miembros gano dos columnas con WEB-046: en celular,
+   cada dato en su sitio y los desplegables sin pasarse de ancho. */
+@media (max-width: 860px) {
+  .planos-miembros tr { grid-template-columns: 1fr 1fr; }
+  .planos-miembros td { min-width: 0; }
+  .planos-miembros select { width: 100%; max-width: 100%; }
+  .planos-miembros td:last-child { grid-column: 1 / -1; justify-self: start; }
+}
