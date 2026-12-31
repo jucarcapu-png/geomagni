@@ -135,6 +135,9 @@ async function iniciar() {
   window.geomagniSesion = sesion;
   window.dispatchEvent(new CustomEvent("geomagni-sesion", { detail: sesion }));
 
+  // La lista publica de ideas no depende del resto del arranque (WEB-044).
+  pintarIdeas();
+
   // Formularios de contacto, postulación y lista de interesados (WEB-010, WEB-014).
   // Los lee solo el administrador (firestore.rules, colección «mensajes»).
   const CAMPOS_MENSAJE = ["nombre", "correo", "telefono", "organizacion", "servicio", "area", "plan", "mensaje"];
@@ -401,8 +404,6 @@ async function iniciar() {
     }
     await misSugerencias(user);
   }
-
-  pintarIdeas();
 
   // ---------- Panel de administración (WEB-012) ----------
   // La seguridad la dan las reglas de Firestore (función admin()); aquí solo se arma la vista.
@@ -779,4 +780,4 @@ async function iniciarWompi(p) {
 }
 
 planes().then(() => { if (PRECIOS && $(".planes")) pintarPlanes(); });
-iniciar().catch(() => sinConfigurar());
+iniciar().catch((e) => { console.error("GEOMAGNI: fallo al iniciar", e); sinConfigurar(); });
