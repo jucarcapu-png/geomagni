@@ -167,3 +167,5 @@ h3 { letter-spacing: -.012em; }
 .casilla input { width: 18px; height: 18px; accent-color: var(--morado); }
 .idea__producto { font-family: var(--f-mono); font-size: .54rem; letter-spacing: .14em; text-transform: uppercase;
   padding: 4px 9px; border-radius: 999px; background: var(--gris-050); border: 1px solid var(--linea); color: var(--gris-600); }
+.ventana__vista { width: 100%; aspect-ratio: 520 / 300; border-radius: 0 0 10px 10px; }
+.lamina.ventana__vista { border: 0; border-top: 1px solid var(--linea); border-radius: 0 0 10px 10px; }

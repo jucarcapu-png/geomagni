@@ -39,18 +39,14 @@ def icono(nombre):
     return '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONOS[nombre] + '</svg>'
 
 def ventana_trama():
-    """Ilustración original de la interfaz de un programa BIM (no es una captura)."""
+    """Marco de ventana con una captura real de TRAMA dentro.
+
+    Ya no se dibuja la interfaz: si existe img/obras/trama-interfaz.* se usa esa
+    captura, y si no, la ranura queda como lamina hasta que la tengamos (WEB-021).
+    """
     return ('<div class="ventana"><div class="ventana__barra"><i></i><i></i><i></i></div>'
-            '<svg viewBox="0 0 520 300" aria-label="Ilustración de la interfaz de TRAMA">'
-            '<rect width="520" height="300" fill="#1B181E"/><rect width="520" height="34" fill="#5B2A86"/>'
-            '<g fill="#fff" opacity=".85"><rect x="14" y="12" width="44" height="10" rx="2"/><rect x="70" y="12" width="44" height="10" rx="2"/><rect x="126" y="12" width="44" height="10" rx="2"/></g>'
-            '<rect x="0" y="34" width="110" height="266" fill="#262329"/>'
-            '<g fill="#68616D"><rect x="14" y="52" width="80" height="8" rx="2"/><rect x="24" y="70" width="64" height="8" rx="2"/><rect x="24" y="88" width="56" height="8" rx="2"/><rect x="14" y="110" width="80" height="8" rx="2"/><rect x="24" y="128" width="60" height="8" rx="2"/></g>'
-            '<rect x="24" y="86" width="70" height="12" rx="2" fill="#FF7400" opacity=".25"/>'
-            + IL.modelo_ventana() +
-            '<g transform="translate(470 54)"><rect x="-22" y="-14" width="40" height="40" rx="4" fill="#3A3540"/><text x="-2" y="11" text-anchor="middle" font-family="Sora,Arial" font-size="10" fill="#fff">3D</text></g>'
-            '<rect x="0" y="282" width="520" height="18" fill="#262329"/><rect x="10" y="287" width="90" height="8" rx="2" fill="#68616D"/>'
-            '</svg></div>')
+            + IL.imagen("trama-interfaz", None, "TRAMA en pantalla", 520, 300, "ventana__vista")
+            + '</div>')
 
 # ---------------------------------------------------------------- piezas comunes
 SIMBOLO_BLANCO = ('<svg viewBox="0 0 512 512" width="40" height="40" aria-hidden="true">'
@@ -271,12 +267,12 @@ JSON_LD = """
 # ---------------------------------------------------------------- INICIO
 def p_inicio():
     tarjetas = [
-        ("productos.html#trama", IL.imagen("trama", IL.viaducto(), "Viaducto ferroviario de arcos modelado en TRAMA"), "TRAMA", "Plataforma BIM propia para modelar, documentar y gestionar el proyecto en un mismo entorno."),
-        ("productos.html#bim", IL.imagen("bim", IL.disciplinas(), "Estación en corte con estructura e instalaciones por disciplina"), "Modelación BIM", "Modelos coordinados con niveles, ejes, vistas y planos listos para construir."),
-        ("productos.html#estructural", IL.imagen("estructural", IL.arco(), "Puente en arco de concreto de gran luz"), "Diseño estructural", "Análisis y diseño de estructuras con memorias de cálculo trazables."),
-        ("productos.html#coordinacion", IL.imagen("coordinacion", IL.interferencias(), "Coordinación de estructura, ductos y tuberías en una terminal"), "Coordinación técnica", "Disciplinas integradas e incidencias con origen, estado y responsable."),
-        ("productos.html#software", IL.imagen("software", IL.alineamiento(), "Intercambio vial de varios niveles"), "Software a la medida", "Automatización e intercambio de datos CAD y BIM para su equipo."),
-        ("productos.html#capacitacion", IL.imagen("capacitacion", IL.tunel(), "Megacolegio contemporáneo con parque"), "Consultoría y capacitación", "Acompañamiento para adoptar flujos de trabajo digitales y BIM."),
+        ("productos.html#trama", IL.imagen("trama", None, "Viaducto ferroviario de arcos modelado en TRAMA"), "TRAMA", "Plataforma BIM propia para modelar, documentar y gestionar el proyecto en un mismo entorno."),
+        ("productos.html#bim", IL.imagen("bim", None, "Estación en corte con estructura e instalaciones por disciplina"), "Modelación BIM", "Modelos coordinados con niveles, ejes, vistas y planos listos para construir."),
+        ("productos.html#estructural", IL.imagen("estructural", None, "Puente en arco de concreto de gran luz"), "Diseño estructural", "Análisis y diseño de estructuras con memorias de cálculo trazables."),
+        ("productos.html#coordinacion", IL.imagen("coordinacion", None, "Coordinación de estructura, ductos y tuberías en una terminal"), "Coordinación técnica", "Disciplinas integradas e incidencias con origen, estado y responsable."),
+        ("productos.html#software", IL.imagen("software", None, "Intercambio vial de varios niveles"), "Software a la medida", "Automatización e intercambio de datos CAD y BIM para su equipo."),
+        ("productos.html#capacitacion", IL.imagen("capacitacion", None, "Megacolegio contemporáneo con parque"), "Consultoría y capacitación", "Acompañamiento para adoptar flujos de trabajo digitales y BIM."),
     ]
     cards = "\n".join("""        <article class="ilustrada">
           <div class="ilustrada__img">%s</div>
@@ -388,22 +384,22 @@ def p_inicio():
 # ---------------------------------------------------------------- PRODUCTOS
 def p_productos():
     servicios = [
-        ("gestion", "gestion", IL.imagen("gestion", IL.atirantado(), "Puente atirantado en construcción por voladizos sucesivos"), "Consultoría y gestión de proyectos",
+        ("gestion", "gestion", IL.imagen("gestion", None, "Puente atirantado en construcción por voladizos sucesivos"), "Consultoría y gestión de proyectos",
          "Planeación, control y seguimiento de proyectos de construcción e infraestructura con criterios claros.",
          ["Definición de alcance y estructura de desglose del trabajo", "Programación y control de avance", "Presupuesto y control de costos", "Matriz de responsables e informes de estado"]),
-        ("bim", "bim", IL.imagen("bim", IL.disciplinas(), "Estación en corte con estructura e instalaciones por disciplina"), "Modelación BIM",
+        ("bim", "bim", IL.imagen("bim", None, "Estación en corte con estructura e instalaciones por disciplina"), "Modelación BIM",
          "Modelos de información de arquitectura y estructura listos para revisar, cuantificar y construir.",
          ["Modelos 3D por disciplina", "Niveles, ejes, plantas, alzados y secciones", "Planos y cuadros de cantidades", "Intercambio con archivos DWG y DXF"]),
-        ("estructural", "estructura", IL.imagen("estructural", IL.arco(), "Puente en arco de concreto de gran luz"), "Análisis y diseño estructural",
+        ("estructural", "estructura", IL.imagen("estructural", None, "Puente en arco de concreto de gran luz"), "Análisis y diseño estructural",
          "Diseño de estructuras con memorias de cálculo trazables, conforme a la normativa colombiana aplicable.",
          ["Modelación y análisis estructural", "Diseño de elementos en concreto y acero", "Memorias de cálculo y planos", "Revisión de diseños existentes"]),
-        ("coordinacion", "coordinacion", IL.imagen("coordinacion", IL.interferencias(), "Coordinación de estructura, ductos y tuberías en una terminal"), "Coordinación técnica",
+        ("coordinacion", "coordinacion", IL.imagen("coordinacion", None, "Coordinación de estructura, ductos y tuberías en una terminal"), "Coordinación técnica",
          "Integración de disciplinas para que cada cambio tenga origen, estado y responsable.",
          ["Detección de interferencias", "Gestión de incidencias", "Reuniones de coordinación con actas", "Control de versiones de la información"]),
-        ("software", "software", IL.imagen("software", IL.alineamiento(), "Intercambio vial de varios niveles"), "Software a la medida",
+        ("software", "software", IL.imagen("software", None, "Intercambio vial de varios niveles"), "Software a la medida",
          "Herramientas para el sector diseñadas a partir de su forma de trabajar.",
          ["Automatización de tareas repetitivas", "Conversión e intercambio de datos CAD/BIM", "Aplicaciones técnicas de escritorio", "Integración con sus herramientas actuales"]),
-        ("capacitacion", "consultoria", IL.imagen("capacitacion", IL.tunel(), "Megacolegio contemporáneo con parque"), "Consultoría tecnológica y capacitación",
+        ("capacitacion", "consultoria", IL.imagen("capacitacion", None, "Megacolegio contemporáneo con parque"), "Consultoría tecnológica y capacitación",
          "Acompañamiento para que su equipo adopte flujos de trabajo digitales y BIM.",
          ["Diagnóstico de procesos", "Estándares y plantillas", "Capacitación del equipo", "Acompañamiento en el primer proyecto"]),
     ]
