@@ -413,10 +413,10 @@ async function iniciar() {
     let datos;
     try {
       const leerTodo = async (c) => (await F.getDocs(F.collection(db, c))).docs.map((d) => Object.assign({ id: d.id }, d.data()));
-      const [usuarios, licencias, equipos, pedidos, mensajes] = await Promise.all(
-        ["usuarios", "licencias", "equipos", "pedidos", "mensajes"].map(leerTodo));
+      const [usuarios, licencias, equipos, pedidos, mensajes, sugerencias] = await Promise.all(
+        ["usuarios", "licencias", "equipos", "pedidos", "mensajes", "sugerencias"].map(leerTodo));
       const porId = (l) => Object.fromEntries(l.map((x) => [x.id, x]));
-      datos = { usuarios, lic: porId(licencias), eq: porId(equipos), pedidos, mensajes };
+      datos = { usuarios, lic: porId(licencias), eq: porId(equipos), pedidos, mensajes, sugerencias };
     } catch (err) {
       est.textContent = "No se pudieron leer los datos. Revise que las reglas de Firestore con la función admin() estén publicadas.";
       est.className = "error";
@@ -428,8 +428,9 @@ async function iniciar() {
     const hoy = new Date();
     const vigentes = datos.usuarios.filter((u) => datos.lic[u.id] && vencimiento(datos.lic[u.id]) > hoy).length;
     const nuevos = datos.mensajes.filter((m) => m.estado === "nuevo").length;
+    const sinResponder = datos.sugerencias.filter((s) => !s.respondida).length;
     $("#cifrasAdmin").innerHTML = [["Inscritos", datos.usuarios.length], ["Licencias vigentes", vigentes],
-      ["Mensajes nuevos", nuevos], ["Compras", datos.pedidos.length]]
+      ["Mensajes nuevos", nuevos], ["Ideas sin responder", sinResponder], ["Compras", datos.pedidos.length]]
       .map(([t, n]) => `<div><strong>${n}</strong><span>${t}</span></div>`).join("");
     let vista = "inscritos";
     const pintar = () => {
@@ -468,6 +469,23 @@ async function iniciar() {
           <small>${esc(m.asunto)}</small>${m.mensaje ? `<p style="margin:6px 0 0">${esc(m.mensaje)}</p>` : ""}</span>
           ${m.estado === "nuevo" ? `<button class="boton boton--contorno-oscuro admin-atendido" type="button" data-id="${m.id}">Marcar atendido</button>` : '<span class="insignia insignia--morada">Atendido</span>'}</li>`).join("")}</ul>`
           : '<p class="ayuda">No hay mensajes.</p>';
+      } else if (vista === "sugerencias") {
+        const TN = { idea: "Idea", sugerencia: "Sugerencia", queja: "Queja" };
+        const PN = { trama: "TRAMA", servicios: "Servicios", sitio: "Sitio web", ninguno: "Ninguno" };
+        const filas = datos.sugerencias.filter((s) => coincide(s.nombre, s.texto, s.tipo, s.producto, s.cargo, s.empresa))
+          .sort((a, b) => (b.creada ? b.creada.toMillis() : 0) - (a.creada ? a.creada.toMillis() : 0));
+        caja.innerHTML = filas.length ? `<ul class="lista-equipos">${filas.map((s) => `<li><span>
+          <strong>${TN[s.tipo] || esc(s.tipo)} · ${esc(s.nombre)}</strong>
+          <small>${fecha(s.creada)} · ${esc([s.cargo, s.empresa].filter(Boolean).join(" · ") || "—")} · sobre ${PN[s.producto] || "—"} · ${s.publica ? "pública" : "privada"}</small>
+          <p style="margin:6px 0 0">${esc(s.texto)}</p>
+          ${s.respondida && s.respuesta ? `<p class="idea__respuesta" style="margin:8px 0 0">${esc(s.respuesta)}</p>` : ""}
+          <details style="margin-top:8px"><summary>${s.respondida ? "Cambiar la respuesta" : "Responder"}</summary>
+            <textarea class="admin-respuesta" data-id="${s.id}" rows="3" maxlength="2000" style="width:100%;margin-top:6px">${esc(s.respuesta || "")}</textarea>
+            <button class="boton boton--morado admin-responder" type="button" data-id="${s.id}">Guardar respuesta</button>
+          </details></span>
+          <button class="boton boton--contorno-oscuro admin-publica" type="button" data-id="${s.id}">${s.publica ? "Quitar de Ideas" : "Publicar en Ideas"}</button>
+          </li>`).join("")}</ul>`
+          : '<p class="ayuda">Todavía nadie ha escrito.</p>';
       } else if (vista === "visitas") {
         caja.innerHTML = '<p class="ayuda">Cargando visitas…</p>';
         pintarVisitas(caja);
@@ -516,6 +534,27 @@ async function iniciar() {
     $("#vistaAdmin").addEventListener("click", async (ev) => {
       const b = ev.target.closest("button");
       if (!b) return;
+      if (b.classList.contains("admin-responder")) {
+        const ta = $(`.admin-respuesta[data-id="${b.dataset.id}"]`);
+        const texto = ta ? ta.value.trim().slice(0, 2000) : "";
+        b.disabled = true;
+        try {
+          await F.updateDoc(F.doc(db, "sugerencias", b.dataset.id), { respuesta: texto, respondida: texto.length > 0 });
+          const s = datos.sugerencias.find((x) => x.id === b.dataset.id);
+          s.respuesta = texto; s.respondida = texto.length > 0;
+          pintar();
+        } catch (err) { b.disabled = false; alert("No se pudo guardar la respuesta: " + mensajeError(err)); }
+        return;
+      }
+      if (b.classList.contains("admin-publica")) {
+        const s = datos.sugerencias.find((x) => x.id === b.dataset.id);
+        if (s.publica && !confirm("¿Quitar esta idea de la página pública? Dejará de verla cualquiera.")) return;
+        b.disabled = true;
+        try { await F.updateDoc(F.doc(db, "sugerencias", b.dataset.id), { publica: !s.publica });
+              s.publica = !s.publica; pintar(); }
+        catch (err) { b.disabled = false; alert("No se pudo cambiar: " + mensajeError(err)); }
+        return;
+      }
       if (b.classList.contains("admin-atendido")) {
         b.disabled = true;
         try { await F.updateDoc(F.doc(db, "mensajes", b.dataset.id), { estado: "atendido" });

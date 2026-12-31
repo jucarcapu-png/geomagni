@@ -1237,6 +1237,7 @@ def p_admin():
           <div class="pestanas pestanas--claras" role="tablist">
             <button type="button" role="tab" aria-selected="true" data-admin="inscritos">Inscritos</button>
             <button type="button" role="tab" aria-selected="false" data-admin="mensajes">Mensajes</button>
+            <button type="button" role="tab" aria-selected="false" data-admin="sugerencias">Ideas</button>
             <button type="button" role="tab" aria-selected="false" data-admin="pedidos">Compras</button>
             <button type="button" role="tab" aria-selected="false" data-admin="visitas">Visitas</button>
           </div>
