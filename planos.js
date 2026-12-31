@@ -185,10 +185,29 @@ const marcaTrama = (h) => h.origen === "trama"
 
 // WEB-039: versiones de una hoja = hojas no suprimidas con el mismo número en distintos conjuntos,
 // de la más antigua a la más nueva (por fecha del conjunto y luego por fecha de carga).
+// El reparto se hace una sola vez por proyecto y queda guardado: pintar la lista pregunta por las
+// versiones de cada fila, y recorrer todas las hojas en cada pregunta costaba medio segundo con mil
+// hojas y segundo y medio con dos mil, en cada búsqueda o filtro. Se rehace al recargar las hojas.
 const claveNumero = (h) => String(h.numero || "").trim().toUpperCase();
+const seriesPorProyecto = new Map();
+function seriesDe(pid) {
+  if (!seriesPorProyecto.has(pid)) {
+    const series = new Map();
+    for (const x of hojasPorProyecto.get(pid) || []) {
+      if (x.suprimida) continue;
+      const k = claveNumero(x);
+      if (!series.has(k)) series.set(k, []);
+      series.get(k).push(x);
+    }
+    for (const serie of series.values()) {
+      serie.sort((a, b) => naturales(a.fecha, b.fecha) || ((fecha(a.creado) || 0) - (fecha(b.creado) || 0)));
+    }
+    seriesPorProyecto.set(pid, series);
+  }
+  return seriesPorProyecto.get(pid);
+}
 function versionesDe(pid, h) {
-  return (hojasPorProyecto.get(pid) || []).filter((x) => !x.suprimida && claveNumero(x) === claveNumero(h))
-    .sort((a, b) => naturales(a.fecha, b.fecha) || ((fecha(a.creado) || 0) - (fecha(b.creado) || 0)));
+  return (seriesDe(pid).get(claveNumero(h)) || []).slice();
 }
 
 async function cargarHojas(pid, forzar) {
@@ -198,6 +217,7 @@ async function cargarHojas(pid, forzar) {
     if (forzar || !hojasPorProyecto.has(pid)) {
       const s = await S.F.getDocs(S.F.collection(S.db, "proyectos", pid, "hojas"));
       hojasPorProyecto.set(pid, s.docs.map((d) => Object.assign({ id: d.id }, d.data())));
+      seriesPorProyecto.delete(pid);
     }
   } catch (err) { if (pid === actual && $("#listaHojas")) $("#listaHojas").innerHTML = `<p class="planos-vacio">${esc(errorTexto(err))}</p>`; return; }
   if (pid !== actual || !$("#listaHojas")) return;
@@ -292,6 +312,8 @@ async function guardarHoja(pid, h, cambios) {
   const datos = Object.assign({}, cambios, { actualizadoPor: yo(), actualizado: S.F.serverTimestamp() });
   await S.F.updateDoc(S.F.doc(S.db, "proyectos", pid, "hojas", h.id), datos);
   Object.assign(h, cambios, { actualizadoPor: yo(), actualizado: new Date() });
+  // Cambiar el número o suprimir la hoja cambia a qué serie de versiones pertenece: hay que rehacer el reparto.
+  seriesPorProyecto.delete(pid);
 }
 
 // WEB-038: abre la hoja en el visor con zoom y anotaciones (WEB-040: y sus incidencias).
