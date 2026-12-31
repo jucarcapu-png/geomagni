@@ -171,7 +171,6 @@ PIE = """<footer class="pie">
   <span>¿Hablamos?</span>
 </a>
 <script src="script.js"></script>
-<script src="fondo.js" defer></script>
 </body>
 </html>
 """ % {"simbolo": SIMBOLO_BLANCO, "wa": TEL_ENLACE.lstrip("+"),
@@ -186,7 +185,7 @@ def documento(archivo, titulo, descripcion, cuerpo, extra_head=""):
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>%(titulo)s</title>
   <meta name="description" content="%(desc)s">
-  <meta name="theme-color" content="#5B2A86">
+  <meta name="theme-color" content="#0C0614">
   <link rel="canonical" href="%(canon)s">
   <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
@@ -207,7 +206,8 @@ def documento(archivo, titulo, descripcion, cuerpo, extra_head=""):
   <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="estilos.css">
   <link rel="stylesheet" href="paginas.css">
-  <link rel="stylesheet" href="dinamico.css">%(extra)s
+  <link rel="stylesheet" href="dinamico.css">
+  <link rel="stylesheet" href="estilo.css">%(extra)s
 </head>
 <body>
 <a class="saltar" href="#contenido">Saltar al contenido</a>
@@ -280,21 +280,19 @@ def p_inicio():
           <div class="ilustrada__img">%s</div>
           <div class="ilustrada__cuerpo"><h3>%s</h3><p>%s</p><a class="enlace-flecha" href="%s">Conocer más</a></div>
         </article>""" % (svg, t, d, h) for h, svg, t, d in tarjetas)
-    cuerpo = """  <section class="portada" id="inicio">
-    <div class="contenedor portada__fila">
-      <div class="portada__texto">
-        <p class="etiqueta">La medida da forma</p>
-        <h1>Ingeniería, BIM y software para <span class="rotativa" data-palabras="construcción|infraestructura|estructuras|su proyecto">construcción</span></h1>
-        <p class="portada__bajada">GEOMAGNI conecta geometría, datos y decisiones para que los proyectos puedan comprenderse y gestionarse como un solo sistema.</p>
-        <div class="portada__acciones">
-          <a class="boton boton--naranja" href="productos.html">Ver productos y servicios</a>
-          <a class="boton boton--contorno" href="productos.html#trama">Conozca TRAMA</a>
-        </div>
+    cuerpo = """  <section class="portadaA" id="inicio">
+    %(portada)s
+    <div class="portadaA__velo"></div>
+    <div class="portadaA__alto"><div class="contenedor"><span>GEOMAGNI TECNOLOGÍAS</span><span>la medida da forma</span></div></div>
+    <div class="portadaA__txt"><div class="contenedor">
+      <p class="etiqueta">Ingeniería · BIM · software</p>
+      <h1>Del modelo a la obra, <span class="rotativa" data-palabras="sin perder el hilo|con una sola verdad|con todo medido|y de vuelta">sin perder el hilo</span></h1>
+      <p class="portadaA__bajada">GEOMAGNI conecta geometría, datos y decisiones para que los proyectos puedan comprenderse y gestionarse como un solo sistema.</p>
+      <div class="portadaA__acciones">
+        <a class="boton boton--naranja" href="productos.html">Ver productos y servicios</a>
+        <a class="boton boton--contorno" href="productos.html#trama">Conozca TRAMA</a>
       </div>
-      <div class="portada__grafico" aria-hidden="true">
-        %(portada)s
-      </div>
-    </div>
+    </div></div>
   </section>
 
   <div class="cinta" aria-hidden="true"><div class="cinta__pista">%(cinta)s</div></div>
@@ -380,7 +378,7 @@ def p_inicio():
 %(franja)s"""
     palabras = ["Modelación BIM", "Diseño estructural", "Gestión de proyectos", "Coordinación técnica", "Software a la medida", "DWG y DXF", "Planos y documentación", "Capacitación"]
     cinta = "".join("<span>%s</span>" % w for w in palabras * 2)
-    cuerpo = cuerpo % {"cards": cards, "ventana": ventana_trama(), "portada": IL.imagen("portada", IL.portada(), "Puente atirantado, viaducto ferroviario y rampa que se cruzan sobre el agua", 1600, 1200, "obra-foto obra-foto--portada", True), "franja": FRANJA, "cinta": cinta}
+    cuerpo = cuerpo % {"cards": cards, "ventana": ventana_trama(), "portada": IL.imagen("portada", None, "Puente atirantado, viaducto ferroviario y rampa que se cruzan sobre el agua", 1600, 901, "portadaA__obra", True), "franja": FRANJA, "cinta": cinta}
     documento("index.html", "GEOMAGNI TECNOLOGÍAS · Ingeniería, BIM y software para proyectos",
               "GEOMAGNI TECNOLOGÍAS S.A.S., Cartagena, Colombia: gestión de proyectos, modelación BIM, diseño estructural, software a la medida y TRAMA, nuestra plataforma BIM.",
               cuerpo, JSON_LD)

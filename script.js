@@ -106,28 +106,22 @@
     }, 2800);
   }
 
-  // ---------- Portada: partículas y paralaje ----------
-  var portada = $(".portada");
-  if (portada && !quieto) {
-    for (var p = 0; p < 14; p++) {
-      var d = document.createElement("span");
-      d.className = "particula";
-      d.style.left = (Math.random() * 100) + "%";
-      d.style.bottom = "-20px";
-      var t = 6 + Math.random() * 10;
-      d.style.width = d.style.height = (6 + Math.random() * 10) + "px";
-      d.style.animationDuration = (14 + Math.random() * 14) + "s";
-      d.style.animationDelay = (-Math.random() * 20) + "s";
-      d.setAttribute("aria-hidden", "true");
-      portada.appendChild(d);
+  // ---------- Barrido obra <-> proyección ----------
+  $$("[data-duo]").forEach(function (d) {
+    function mover(e) {
+      var r = d.getBoundingClientRect();
+      var cx = (e.touches ? e.touches[0].clientX : e.clientX) - r.left;
+      d.classList.add("fija");
+      d.style.setProperty("--x", Math.max(0, Math.min(100, cx / r.width * 100)) + "%");
     }
-    var iso = $(".isometria", portada);
-    if (iso && !tactil) portada.addEventListener("mousemove", function (e) {
-      var r = portada.getBoundingClientRect();
-      var x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
-      iso.style.transform = "rotateY(" + (x * 14) + "deg) rotateX(" + (-y * 10) + "deg) translate(" + (x * 12) + "px," + (y * 12) + "px)";
+    d.addEventListener("pointermove", mover);
+    d.addEventListener("touchmove", mover, { passive: true });
+    d.addEventListener("pointerleave", function () {
+      if (quieto) return;
+      d.classList.remove("fija");
+      d.style.removeProperty("--x");
     });
-  }
+  });
 
   // ---------- Brillo en secciones oscuras ----------
   if (!quieto && !tactil) $$(".seccion--oscura").forEach(function (s) {

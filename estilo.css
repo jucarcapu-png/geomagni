@@ -1,0 +1,129 @@
+/* GEOMAGNI · sistema visual «Plano abierto», en claro.
+   Manda el render y se ve con su propia luz: nada de velos oscuros encima.
+   El morado y el naranja son acento, no masa. Nada de ilustraciones de relleno. */
+
+@property --x { syntax: '<percentage>'; inherits: true; initial-value: 50%; }
+
+:root {
+  --morado: #6B2FA0;
+  --morado-osc: #3A1A5E;
+  --morado-claro: #B693DD;
+  --naranja: #F2760B;
+  --naranja-osc: #C7571A;
+  --negro: #1F1630;            /* tinta con matiz de marca */
+  --gris-900: #2B2139;
+  --gris-600: #6B6077;
+  --gris-200: #E6E0EC;
+  --gris-050: #FAF8FC;
+
+  --papel: #FAF8FC;
+  --papel-2: #F2ECF7;
+  --lila: #B693DD;
+  --luz: #FFB870;
+  --linea: rgba(42,17,64,.12);
+  --f-mono: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas, monospace;
+  --sombra: 0 1px 2px rgba(31,22,48,.04), 0 10px 30px rgba(58,26,94,.08);
+  --sombra-alta: 0 30px 80px rgba(58,26,94,.18);
+}
+
+h1, h2 { letter-spacing: -.028em; text-wrap: balance; }
+h1 { font-weight: 800; line-height: 1.03; }
+h2 { font-weight: 700; line-height: 1.07; }
+h3 { letter-spacing: -.012em; }
+.etiqueta, .migas { font-family: var(--f-mono); font-size: .66rem; letter-spacing: .2em; text-transform: uppercase; }
+.etiqueta { color: var(--morado); }
+
+/* ---------- barrido obra ←→ proyección ---------- */
+.duo { position: relative; overflow: hidden; --x: 50%; isolation: isolate; touch-action: pan-y; }
+.duo > .duo__c { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.duo__c--p { clip-path: polygon(0 0, calc(var(--x) + 7vmin) 0, calc(var(--x) - 7vmin) 100%, 0 100%);
+  animation: duo-barre 16s ease-in-out infinite alternate; }
+.duo.fija .duo__c--p, .duo.fija .duo__filo { animation: none; }
+@keyframes duo-barre { from { --x: 24%; } to { --x: 70%; } }
+.duo__filo { position: absolute; top: -10%; bottom: -10%; left: var(--x); width: 1.5px; z-index: 3; pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(255,255,255,.95) 16%, rgba(255,255,255,.95) 84%, transparent);
+  transform: rotate(7.4deg); box-shadow: 0 0 22px rgba(255,255,255,.65);
+  animation: duo-barre 16s ease-in-out infinite alternate; }
+.duo__eti { position: absolute; z-index: 4; font-family: var(--f-mono); font-size: .56rem; letter-spacing: .16em;
+  text-transform: uppercase; padding: 5px 10px; border-radius: 999px; background: rgba(255,255,255,.82);
+  border: 1px solid rgba(255,255,255,.9); backdrop-filter: blur(8px); color: var(--morado-osc);
+  box-shadow: 0 4px 14px rgba(58,26,94,.12); }
+.duo__eti--a { left: 16px; bottom: 16px; }
+.duo__eti--b { right: 16px; top: 16px; }
+@media (prefers-reduced-motion: reduce) { .duo__c--p, .duo__filo { animation: none; } }
+
+/* ---------- portada: la obra entera, con un panel de luz ---------- */
+.portadaA { position: relative; min-height: min(86vh, 700px); display: grid; align-items: center;
+  overflow: hidden; background: var(--papel); isolation: isolate; }
+.portadaA .duo { position: absolute; inset: 0; }
+.portadaA__velo { position: absolute; inset: 0; z-index: 5; pointer-events: none;
+  background: linear-gradient(100deg, rgba(250,248,252,.97) 0%, rgba(250,248,252,.93) 32%, rgba(250,248,252,.62) 50%, rgba(250,248,252,.12) 66%, rgba(250,248,252,0) 76%); }
+.portadaA__alto { position: absolute; top: 22px; left: 0; right: 0; z-index: 6; }
+.portadaA__alto .contenedor { display: flex; justify-content: space-between; gap: 16px;
+  font-family: var(--f-mono); font-size: .6rem; letter-spacing: .18em; text-transform: uppercase; color: rgba(42,17,64,.52); }
+.portadaA__txt { position: relative; z-index: 6; padding: 48px 0; width: 100%; }
+.portadaA__txt > .contenedor > * { max-width: 600px; }
+.portadaA h1 { color: var(--negro); font-size: clamp(2.2rem, 6.2vw, 4.4rem); margin: .24em 0 .34em; max-width: 15ch; }
+.portadaA h1 .rotativa { color: var(--morado); }
+.portadaA__bajada { color: var(--gris-900); max-width: 44ch; font-size: 1.06rem; margin-bottom: 28px; }
+.portadaA__acciones { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* ---------- encabezado de las demás páginas, en luz ---------- */
+.encabezado { position: relative; overflow: hidden; isolation: isolate; color: var(--negro);
+  background: linear-gradient(176deg, #FDFCFE 0%, var(--papel-2) 100%);
+  border-bottom: 1px solid var(--linea);
+  padding: clamp(44px, 6.4vw, 72px) 0 clamp(32px, 4.6vw, 52px); }
+.encabezado::before { content: ""; position: absolute; inset: 0; z-index: -2;
+  background: radial-gradient(64% 120% at 8% 0%, rgba(107,47,160,.13), transparent 62%),
+              radial-gradient(48% 90% at 96% 10%, rgba(242,118,11,.10), transparent 66%); }
+.encabezado::after { content: ""; position: absolute; inset: 0; z-index: -1; opacity: .7;
+  background-image: linear-gradient(rgba(58,26,94,.055) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(58,26,94,.055) 1px, transparent 1px);
+  background-size: 38px 38px; mask-image: radial-gradient(82% 74% at 22% 28%, #000, transparent); }
+.encabezado h1, .encabezado h2, .encabezado p, .encabezado li, .encabezado strong { color: var(--negro); }
+.encabezado > .contenedor > p { color: var(--gris-900); }
+.encabezado .etiqueta { color: var(--morado); }
+.encabezado .migas, .encabezado .migas a { color: var(--gris-600); }
+.encabezado .migas a:hover { color: var(--morado); }
+
+/* ---------- lámina: ranura aún sin render ---------- */
+.lamina { position: relative; aspect-ratio: 16 / 10; display: grid; place-items: center; overflow: hidden;
+  background: linear-gradient(142deg, #F0E9F8 0%, #FAF8FC 56%, #F7EFE8 100%);
+  border: 1px solid var(--linea); border-radius: 12px; }
+.lamina::after { content: ""; position: absolute; inset: 0; opacity: .6;
+  background-image: linear-gradient(rgba(58,26,94,.05) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(58,26,94,.05) 1px, transparent 1px);
+  background-size: 26px 26px; }
+.lamina span { position: relative; z-index: 2; font-family: var(--f-mono); font-size: .56rem; letter-spacing: .2em;
+  text-transform: uppercase; color: rgba(58,26,94,.46); border: 1px solid rgba(58,26,94,.16);
+  padding: 6px 12px; border-radius: 999px; background: rgba(255,255,255,.6); }
+
+/* ---------- botones ---------- */
+.boton { border-radius: 999px; padding: .92em 1.6em; letter-spacing: -.005em; }
+.boton--naranja { background: var(--naranja); color: #fff; box-shadow: 0 12px 30px rgba(242,118,11,.26); }
+.boton--naranja:hover { background: #FF8A2B; transform: translateY(-2px); box-shadow: 0 18px 42px rgba(242,118,11,.34); }
+.boton--morado { background: var(--morado-osc); box-shadow: 0 12px 30px rgba(58,26,94,.22); }
+.portadaA .boton--contorno { border-color: rgba(58,26,94,.3); color: var(--morado-osc); background: rgba(255,255,255,.7); }
+.portadaA .boton--contorno:hover { background: #fff; }
+
+/* ---------- cinta, clara y sin rombos ---------- */
+.cinta { background: #fff; color: var(--negro); border-block: 1px solid var(--linea); }
+.cinta__pista span::after { content: ""; width: 4px; height: 4px; border-radius: 50%;
+  background: var(--naranja); transform: none; }
+
+/* ---------- ficha de sesión con presencia ---------- */
+.ficha-cuenta { background: #fff; border: 1px solid var(--linea); border-radius: 18px;
+  box-shadow: var(--sombra-alta); padding: clamp(24px, 4vw, 38px); }
+
+/* ---------- fuera la decoración dibujada ---------- */
+.particula, .fondo-puntos { display: none !important; }
+.cifras--grandes::after { display: none; }
+.cifras--grandes { background: linear-gradient(140deg, var(--morado), var(--morado-osc) 78%); box-shadow: var(--sombra-alta); }
+
+@media (max-width: 860px) {
+  .portadaA { display: block; min-height: 0; }
+  .portadaA .duo { position: relative; inset: auto; aspect-ratio: 4 / 3; }
+  .portadaA__velo, .portadaA__alto { display: none; }
+  .portadaA__txt { padding: 30px 0 38px; }
+  .portadaA__txt > .contenedor > * { max-width: none; }
+}
