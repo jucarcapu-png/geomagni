@@ -165,3 +165,5 @@ h3 { letter-spacing: -.012em; }
   background: var(--gris-050); border-radius: 0 10px 10px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .casilla { display: flex; align-items: center; gap: 9px; margin: 6px 0 2px; }
 .casilla input { width: 18px; height: 18px; accent-color: var(--morado); }
+.idea__producto { font-family: var(--f-mono); font-size: .54rem; letter-spacing: .14em; text-transform: uppercase;
+  padding: 4px 9px; border-radius: 999px; background: var(--gris-050); border: 1px solid var(--linea); color: var(--gris-600); }

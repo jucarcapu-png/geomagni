@@ -1208,7 +1208,7 @@ def p_capacidades():
               "CAD, IFC, recorridos y estudio solar, con lo que ya está disponible y lo que viene.", cuerpo)
 
 def p_ideas():
-    cuerpo = encabezado("Ideas", "De quienes usan TRAMA", "Ideas de la gente que lo usa",
+    cuerpo = encabezado("Ideas", "De quienes nos usan", "Ideas de la gente que nos usa",
                         "Lo que nos piden, lo que echan en falta y lo que se les ocurre. "
                         "No asimilamos procesos ajenos: los adaptamos.")
     cuerpo += """
@@ -1220,8 +1220,8 @@ def p_ideas():
     </div>
   </section>
 """
-    documento("ideas.html", "Ideas de quienes usan TRAMA · GEOMAGNI TECNOLOGÍAS",
-              "Ideas, sugerencias y quejas de las personas que usan TRAMA, y lo que GEOMAGNI responde.",
+    documento("ideas.html", "Ideas de quienes nos usan · GEOMAGNI TECNOLOGÍAS",
+              "Ideas, sugerencias y quejas sobre los productos de GEOMAGNI, y lo que respondemos.",
               cuerpo, MODULO_CUENTA)
 
 def p_admin():
@@ -1286,7 +1286,7 @@ def p_cuenta():
     </div>
         <div id="bloqueSugerencias" hidden>
           <h2>Cuéntenos su idea</h2>
-          <p>Si echa algo en falta en TRAMA, o algo no le funciona como esperaba, escríbanoslo. No asimilamos procesos ajenos: los adaptamos. Usted decide si lo publicamos o si nos llega solo a nosotros.</p>
+          <p>Si echa algo en falta en alguno de nuestros productos, o algo no le funciona como esperaba, escríbanoslo. No asimilamos procesos ajenos: los adaptamos. Usted decide si lo publicamos o si nos llega solo a nosotros.</p>
           <form id="formSugerencia" class="formulario" novalidate>
             <div class="campo">
               <label for="sugTipo">Qué nos escribe</label>
@@ -1297,8 +1297,17 @@ def p_cuenta():
               </select>
             </div>
             <div class="campo">
+              <label for="sugProducto">Sobre cuál de nuestros productos</label>
+              <select id="sugProducto" name="producto">
+                <option value="trama">TRAMA</option>
+                <option value="servicios">Servicios de ingeniería</option>
+                <option value="sitio">El sitio web</option>
+                <option value="ninguno">Ninguno en particular</option>
+              </select>
+            </div>
+            <div class="campo">
               <label for="sugTexto">Cuéntenos</label>
-              <textarea id="sugTexto" name="texto" rows="5" maxlength="2000" required placeholder="Qué necesita, para qué le serviría y en qué proyecto lo usaría."></textarea>
+              <textarea id="sugTexto" name="texto" rows="5" maxlength="2000" required placeholder="Qué necesita, para qué le serviría y en qué proyecto lo usaría. Si no es sobre un producto concreto, elija «ninguno en particular»."></textarea>
             </div>
             <label class="casilla"><input type="checkbox" id="sugPublica" checked> Publicarla para que la vean los demás</label>
             <p class="nota">Si la deja sin marcar, nos llega solo a nosotros. Si la publica, saldrá con su nombre y su cargo.</p>

@@ -255,6 +255,8 @@ async function iniciar() {
   // Por eso TODO lo que escribe una persona se pinta con textContent, nunca como HTML.
   const PERFIL_NOMBRE = { profesional: "Profesional", empresa: "Empresa", estudiante: "Estudiante" };
   const TIPO_NOMBRE = { idea: "Idea", sugerencia: "Sugerencia", queja: "Queja" };
+  const PRODUCTO_NOMBRE = { trama: "TRAMA", servicios: "Servicios de ingeniería",
+                            sitio: "El sitio web", ninguno: "Ninguno en particular" };
 
   function firma(d) {
     const partes = [];
@@ -278,6 +280,12 @@ async function iniciar() {
     rol.className = "idea__rol";
     rol.textContent = firma(d);
     cab.append(tipo, quien, rol);
+    if (d.producto && d.producto !== "ninguno") {
+      const pr = document.createElement("span");
+      pr.className = "idea__producto";
+      pr.textContent = PRODUCTO_NOMBRE[d.producto] || d.producto;
+      cab.append(pr);
+    }
     if (!d.publica) {
       const priv = document.createElement("span");
       priv.className = "idea__privada";
@@ -378,7 +386,8 @@ async function iniciar() {
         try {
           await F.addDoc(F.collection(db, "sugerencias"), {
             uid: user.uid, nombre: quien.nombre, cargo: quien.cargo, empresa: quien.empresa,
-            perfil: quien.perfil, tipo: $("#sugTipo", form).value, texto: texto,
+            perfil: quien.perfil, tipo: $("#sugTipo", form).value,
+            producto: $("#sugProducto", form).value, texto: texto,
             publica: $("#sugPublica", form).checked, creada: F.serverTimestamp(),
             respuesta: "", respondida: false
           });

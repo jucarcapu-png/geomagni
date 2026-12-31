@@ -322,6 +322,7 @@ service cloud.firestore {
         && request.auth.token.email_verified == true
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.tipo in ['idea', 'sugerencia', 'queja']
+        && request.resource.data.producto in ['trama', 'servicios', 'sitio', 'ninguno']
         && request.resource.data.texto is string
         && request.resource.data.texto.size() >= 10
         && request.resource.data.texto.size() <= 2000
@@ -334,7 +335,7 @@ service cloud.firestore {
         && request.resource.data.respondida == false
         && request.resource.data.creada == request.time
         && request.resource.data.keys().hasOnly(['uid', 'nombre', 'cargo', 'empresa', 'perfil',
-                                                  'tipo', 'texto', 'publica', 'creada',
+                                                  'tipo', 'producto', 'texto', 'publica', 'creada',
                                                   'respuesta', 'respondida']);
       // Solo el administrador responde u oculta; el texto original no se toca.
       allow update: if admin()
