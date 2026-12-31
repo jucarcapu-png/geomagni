@@ -1291,7 +1291,7 @@ def p_linea_visual():
                   if existe else '<div class="anio__pendiente">Imagen %d pendiente</div>' % e["anio"])
         claves = "".join("<li>%s</li>" % c for c in e["claves"])
         bloques.append("""  <section class="seccion%s" id="a%d">
-    <div class="contenedor anio">
+    <div class="contenedor linea-anio">
       <div class="anio__visual">%s</div>
       <div class="anio__texto">
         <p class="etiqueta etiqueta--morada">Presentación %d</p>
