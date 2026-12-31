@@ -127,3 +127,23 @@ h3 { letter-spacing: -.012em; }
   .portadaA__txt { padding: 30px 0 38px; }
   .portadaA__txt > .contenedor > * { max-width: none; }
 }
+
+/* ---------- página de capacidades ---------- */
+.cap-cuerpo { display: grid; gap: clamp(30px, 4vw, 48px); }
+.cap-bloque { scroll-margin-top: 92px; }
+.cap-bloque h2 { font-size: clamp(1.5rem, 2.6vw, 2rem); margin-bottom: .22em; }
+.cap-intro { color: var(--gris-600); max-width: 62ch; margin-bottom: 20px; }
+.cap-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cap { display: grid; grid-template-columns: 104px 1fr; gap: 14px; align-items: start;
+  padding: 13px 16px; border: 1px solid var(--linea); border-radius: 12px; background: #fff; }
+.cap span { font-family: var(--f-mono); font-size: .56rem; letter-spacing: .14em; text-transform: uppercase;
+  padding: 5px 0; border-radius: 999px; text-align: center; }
+.cap--ya { background: #fff; }
+.cap--ya span { background: rgba(107,47,160,.1); color: var(--morado); }
+.cap--camino { background: var(--gris-050); border-style: dashed; }
+.cap--camino span { background: rgba(242,118,11,.12); color: var(--naranja-osc); }
+#camino .cap-lista { gap: 8px; }
+@media (max-width: 620px) {
+  .cap { grid-template-columns: 1fr; gap: 7px; }
+  .cap span { justify-self: start; padding: 5px 11px; }
+}

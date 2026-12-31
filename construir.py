@@ -70,6 +70,7 @@ AVISO_TRAMA = """
   </section>"""
 
 MENU = [
+    ("capacidades.html", "Capacidades"),
     ("planes.html", "Planes"),
     ("descargas.html", "Descargas"),
     ("nosotros.html", "Nosotros"),
@@ -1102,6 +1103,109 @@ def p_novedades():
     documento("novedades.html", "Novedades de TRAMA · GEOMAGNI TECNOLOGÍAS",
               "Novedades de cada versión de TRAMA, el software BIM de GEOMAGNI TECNOLOGÍAS.", cuerpo)
 
+CAPACIDADES = [
+ ("modelado", "Modelado y geometría",
+  "Todo lo que se dibuja en TRAMA es paramétrico: se escribe la medida y el modelo obedece.",
+  [(1, "Columnas, vigas, placas y muros parametrizados, con sus restricciones a niveles y ejes"),
+   (1, "Columnas inclinadas"),
+   (1, "Sólidos por extrusión, revolución, barrido y fundido de barrido"),
+   (1, "Vacíos, cortes, uniones y separación de geometría"),
+   (1, "Perfiles con líneas, arcos, círculos, elipses y splines"),
+   (1, "Rastreos y guías: extremo, medio, centro, cuadrante, tangente, perpendicular e intersección"),
+   (1, "Dibujo y edición por teclado, con cotas temporales"),
+   (1, "Mover, copiar, rotar, simetría, matriz, alinear, recortar y extender"),
+   (1, "Deshacer y rehacer de todo el modelo"),
+   (0, "Dibujo por coordenadas escritas y modificadores completos de spline")]),
+ ("componentes", "Componentes paramétricos",
+  "La pieza se define una vez, con sus parámetros, y se repite con los valores de cada caso.",
+  [(1, "Parámetros con valor o fórmula, y tipos de componente"),
+   (1, "Parámetros en Propiedades, con funciones de Excel y vínculo a un libro"),
+   (1, "Componentes anidados, cada uno con sus propios parámetros"),
+   (1, "Componente portátil .ctrm, que se guarda y se carga en cualquier proyecto"),
+   (1, "Partes móviles y luces dentro del componente"),
+   (0, "Vincular parámetros con libros en la nube")]),
+ ("sitio", "Sitio, terreno y estudio solar",
+  "El proyecto se sitúa en su coordenada real y el sol se comporta como allí se comporta.",
+  [(1, "Ubicación del proyecto sobre el mapa, con ciudad y país"),
+   (1, "Curvas de nivel del terreno y forma de la superficie"),
+   (1, "Giro del mapa y el proyecto juntos"),
+   (1, "Estudio solar ajustado al mapa, con brújula y analema"),
+   (1, "Editor de hora y fecha con doble clic")]),
+ ("vistas", "Vistas, planos y documentación",
+  "Del modelo salen las vistas, y de las vistas salen los planos, sobre la misma información.",
+  [(1, "Plantas, alzados, secciones, detalles y vistas 3D"),
+   (1, "Rango de vista al modo de Revit, con sus cinco controles"),
+   (1, "Cortes y caja de sección, con el patrón de corte del material"),
+   (1, "Escala por vista y escala de anotación independientes"),
+   (1, "Planos con formato propio: líneas, marcos, textos, etiquetas, imágenes y tablas"),
+   (1, "Cotas paramétricas que gobiernan el modelo: alineada, angular, radial, diametral y de arco"),
+   (1, "Planos de referencia e igualdad (EQ)"),
+   (1, "Niveles y ejes con símbolos, estilos y recortes propios")]),
+ ("imagen", "Imagen: render y materiales",
+  "La misma escena, vista como se va a ver.",
+  [(1, "Render con trazado de caminos: iluminación global, reflejos y reducción de ruido"),
+   (1, "Sombras proyectadas y sombreado por píxel en la vista"),
+   (1, "Catálogo de materiales físicos: plástico, cristal, espejo, cromado, dorado y metal"),
+   (1, "Textura por imagen, con sus demás mapas"),
+   (1, "Vidrio con refracción y Fresnel"),
+   (1, "Reflejo del entorno y reflejo de la escena"),
+   (1, "Panorama de 360 grados"),
+   (1, "Biblioteca de materiales propia"),
+   (0, "Render sobre la vista activa, con panel anclable, y calidades configurables")]),
+ ("inter", "Lo que entra y lo que sale",
+  "TRAMA trabaja con lo que usted ya tiene.",
+  [(1, "Planos de AutoCAD: DXF y DWG, con capas, colores y bloques"),
+   (1, "Exportar a DXF y DWG eligiendo la unidad"),
+   (1, "IFC: modelos completos de otras plataformas"),
+   (1, "Modelos glTF, GLB y OBJ, con sus texturas"),
+   (1, "Imágenes en varios formatos como material o como fondo"),
+   (1, "Familias de Revit mediante el complemento propio para Revit"),
+   (0, "Abrir RVT y RFA sin tener Revit instalado")]),
+ ("recorridos", "Navegación y recorridos",
+  "Enseñar el proyecto es parte de entregarlo.",
+  [(1, "Recorridos con trayectoria suave, cámaras y reproducción"),
+   (1, "Exportar el recorrido en vídeo"),
+   (1, "Caminata al modo de las plataformas conocidas"),
+   (1, "Órbita, encuadre, zoom, ViewCube y rueda de navegación"),
+   (1, "Espacio de trabajo en varias pantallas")]),
+ ("camino", "En camino",
+  "Está contemplado y tiene su tarjeta en el tablero de TRAMA. Lo decimos aquí para que sepa hacia dónde va.",
+  [(0, "Análisis y diseño estructural dentro de TRAMA"),
+   (0, "Instalaciones como disciplina propia"),
+   (0, "Trabajo colaborativo por disciplinas, con coordinación de interferencias"),
+   (0, "Cantidades del edificio: niveles, placas, ejes, concreto y acero"),
+   (0, "Gestión del proyecto según el PMI: alcance, cronograma, costos y control"),
+   (0, "Simulación de la ejecución en el tiempo (4D)"),
+   (0, "Asistente de inteligencia artificial dentro del programa")]),
+]
+
+def p_capacidades():
+    bloques = []
+    for cid, tit, intro, items in CAPACIDADES:
+        lis = "".join('<li class="cap %s"><span>%s</span>%s</li>'
+                      % ("cap--ya" if ya else "cap--camino",
+                         "Disponible" if ya else "En camino", tx) for ya, tx in items)
+        bloques.append("""      <article class="cap-bloque" id="%s">
+        <h2>%s</h2>
+        <p class="cap-intro">%s</p>
+        <ul class="cap-lista">%s</ul>
+      </article>""" % (cid, tit, intro, lis))
+    cuerpo = encabezado("Capacidades", "Qué puede hacer", "Todo lo que hoy puede hacer con TRAMA",
+                        "Y lo que ya está en camino. Esta lista sale del tablero de desarrollo de TRAMA, "
+                        "no de un folleto: lo marcado como disponible está entregado y probado.")
+    cuerpo += AVISO_TRAMA
+    cuerpo += """
+  <section class="seccion">
+    <div class="contenedor cap-cuerpo">
+%s
+      <p class="nota-centro">¿Echa en falta algo? <a href="contacto.html">Cuéntenos qué necesita</a>: no asimilamos procesos ajenos, los adaptamos.</p>
+    </div>
+  </section>
+""" % "\n".join(bloques)
+    documento("capacidades.html", "Capacidades de TRAMA · GEOMAGNI TECNOLOGÍAS",
+              "Todo lo que puede hacer con TRAMA: modelado paramétrico, componentes, planos, render, "
+              "CAD, IFC, recorridos y estudio solar, con lo que ya está disponible y lo que viene.", cuerpo)
+
 def p_admin():
     cuerpo = encabezado("Administración", "Solo administrador", "Panel de administración", "Inscritos, licencias, equipos, compras y mensajes del sitio.")
     cuerpo += """
@@ -1307,7 +1411,7 @@ def p_linea_visual():
               "La imagen de cada año de GEOMAGNI y la arquitectura que representa.", cuerpo)
 
 # ---------------------------------------------------------------- MAPA DEL SITIO (WEB-013)
-PAGINAS_PUBLICAS = ["index.html", "productos.html", "planes.html", "descargas.html", "novedades.html", "ayuda.html", "nosotros.html",
+PAGINAS_PUBLICAS = ["index.html", "productos.html", "capacidades.html", "planes.html", "descargas.html", "novedades.html", "ayuda.html", "nosotros.html",
                     "trabaja.html", "contacto.html", "inscripcion.html", "terminos.html", "privacidad.html", "linea-visual.html"]
 
 def mapa_del_sitio():
@@ -1324,6 +1428,6 @@ def mapa_del_sitio():
 if __name__ == "__main__":
     print("Generando páginas:")
     p_inicio(); p_productos(); p_planes(); p_descargas(); p_nosotros(); p_trabaja(); p_contacto(); p_privacidad(); p_terminos()
-    p_inscripcion(); p_ingresar(); p_cuenta(); p_planos(); p_admin(); p_novedades(); p_ayuda(); p_linea_visual()
+    p_inscripcion(); p_ingresar(); p_cuenta(); p_planos(); p_capacidades(); p_admin(); p_novedades(); p_ayuda(); p_linea_visual()
     mapa_del_sitio()
     print("Listo.")
