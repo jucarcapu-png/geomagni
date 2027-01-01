@@ -282,4 +282,13 @@
 .riesgo-contrato { border: 1px solid #d9cfe6; background: #f7f3fb; border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
 .riesgo-contrato p { margin: 4px 0 0; }
 .boton--mini { padding: 2px 8px; font-size: .85em; }
+.cambio-tarjeta { border: 1px solid #e3dcec; border-left: 4px solid #6B6470; border-radius: 8px; padding: 10px 12px; margin: 8px 0; }
+.cambio-tarjeta h4 { margin: 0 0 6px; }
+.cambio-tarjeta p { margin: 4px 0; }
+.cambio-tarjeta--radicada { border-left-color: #E8730C; }
+.cambio-tarjeta--aceptada { border-left-color: #1E7A46; }
+.cambio-tarjeta--rechazada { border-left-color: #C0262D; }
+.cambio-estado--solicitada { background: #6B6470; } .cambio-estado--radicada { background: #E8730C; }
+.cambio-estado--aceptada { background: #1E7A46; } .cambio-estado--rechazada { background: #C0262D; }
+.cambio-casillas { display: flex; flex-wrap: wrap; gap: 6px 14px; border: 1px solid #e3dcec; border-radius: 6px; padding: 6px 10px; margin: 6px 0; }
 

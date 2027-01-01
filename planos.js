@@ -33,7 +33,10 @@ const opcionesRol = (p, disponibles, rol) => {
 };
 // WEB-051: oficios frecuentes, solo como sugerencia. El cargo se escribe libre: cada proyecto anade el suyo.
 const CARGOS = ["Interventor", "Gerente de proyecto", "Planeador", "Profesional de costos", "Analista HSE",
-                "Comprador", "Residente de obra", "Profesional de ejecución", "Diseñador", "Operario"];
+                "Comprador", "Residente de obra", "Profesional de ejecución", "Diseñador", "Operario",
+                // WEB-066: cargos del lado del dueño y jurídica para el control de cambios (el cargo sigue siendo libre).
+                "Asesor jurídico", "Solicitante", "Profesional de recibo", "Funcionario autorizado",
+                "Gestor profesional de gestión contractual"];
 const MAX_CARGO = 60;
 const DISCIPLINAS = { ninguna: "Sin disciplina", arquitectura: "Arquitectura", estructura: "Estructura",
                       instalaciones: "Instalaciones", sanitaria: "Sanitaria", electrica: "Eléctrica",
@@ -194,6 +197,13 @@ function pintarDetalle() {
         <h3 id="tituloRiesgos" class="planos-subtitulo">Registro de riesgos</h3>
       </div>
       <div id="riesgosProyecto"><p class="planos-vacio">Cargando riesgos…</p></div>
+    </section>
+
+    <section class="planos-hojas planos-cambios" aria-labelledby="tituloCambios">
+      <div class="planos-hojas__cabeza">
+        <h3 id="tituloCambios" class="planos-subtitulo">Control de cambios en ejecución</h3>
+      </div>
+      <div id="cambiosProyecto"><p class="planos-vacio">Cargando el control de cambios…</p></div>
     </section>
 
     <h3 class="planos-subtitulo">Miembros <span>(${miembros.length} de ${MAX_MIEMBROS})</span></h3>
@@ -736,10 +746,24 @@ async function montarRiesgos(pid) {
   } catch (err) { caja.innerHTML = '<p class="planos-vacio">No se pudo cargar el registro de riesgos.</p>'; }
 }
 
+// WEB-066: control de cambios en ejecución. Permisos por rol y por cargo: la interventoría radica,
+// jurídica y el área (administrador o coordinador) aceptan o rechazan.
+async function montarCambios(pid) {
+  const caja = $("#cambiosProyecto");
+  const p = proyectos.find((x) => x.id === pid);
+  if (!caja || !p) return;
+  try {
+    const m = await import("./cambios-ui.js");
+    if (pid !== actual) return;
+    m.montar(caja, { S, pid, yo, puedeSubir: puedeSubir(p), reparte: reparteAcceso(p),
+      cargo: () => ((p.cargos || {})[yo()] || ""), miembros: () => (p.correos || []).slice() });
+  } catch (err) { caja.innerHTML = '<p class="planos-vacio">No se pudo cargar el control de cambios.</p>'; }
+}
+
 function pintar() {
   pintarLista();
   pintarDetalle();
-  if (actual) { cargarHojas(actual); cargarIncidencias(actual); cargarCarpetas(actual); pintarAvance(actual); montarDecisiones(actual); montarRiesgos(actual); }
+  if (actual) { cargarHojas(actual); cargarIncidencias(actual); cargarCarpetas(actual); pintarAvance(actual); montarDecisiones(actual); montarRiesgos(actual); montarCambios(actual); }
   $("#bloqueCrear").hidden = !puedeCrear;
   $("#avisoSinPlan").hidden = puedeCrear;
 }
