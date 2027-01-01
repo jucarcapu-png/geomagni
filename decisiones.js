@@ -1,7 +1,7 @@
 // GEOMAGNI · cálculos del análisis de decisiones (WEB-058).
 //
 // Solo matemáticas: sin pantalla, sin red y sin Firebase, para que se puedan probar con Node y usar
-// igual desde la página o desde TRAMA. Cada función valida lo que recibe y lanza Error con un texto
+// igual desde la página o desde cualquier producto de GEOMAGNI (TRAMA es el primero). Cada función valida lo que recibe y lanza Error con un texto
 // en español que se puede mostrar tal cual.
 //
 //   · ahp            proceso analítico jerárquico (Saaty): pesos, consistencia y ranking
@@ -13,8 +13,8 @@
 //   · arbolDecision  valor monetario esperado de cada alternativa
 //
 // Límite a propósito: Monte Carlo suma las partidas en serie (costos, o actividades una tras otra).
-// La red de un cronograma con actividades en paralelo la calcula TRAMA, que tiene las dependencias
-// (ver CONTRATO_TRAMA_DECISIONES.md en el repositorio de gestión).
+// La red de un cronograma con actividades en paralelo la calcula el producto que tiene las dependencias
+// (hoy TRAMA) y publica el resultado (ver CONTRATO_PRODUCTOS_DECISIONES.md en el repositorio de gestión).
 
 // ---------------------------------------------------------------- utilidades
 

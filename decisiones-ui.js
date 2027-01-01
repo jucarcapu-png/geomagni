@@ -29,7 +29,7 @@ const FASES = { inicio: "Inicio", planeacion: "Planeación", diseno: "Diseño", 
 const PARA_QUE = {
   ahp: "Elegir entre alternativas cuando pesan varios criterios a la vez. Compare de dos en dos: la página calcula los pesos, revisa que los juicios sean coherentes (razón de consistencia menor de 0,10) y ordena las alternativas.",
   pareto: "Ver qué pocas causas explican la mayoría de los casos, para atacar primero esas.",
-  montecarlo: "Saber qué tan probable es cumplir un plazo o un presupuesto cuando cada partida tiene un valor optimista, uno más probable y uno pesimista. Las partidas se suman una tras otra; el cronograma con actividades en paralelo lo calcula TRAMA.",
+  montecarlo: "Saber qué tan probable es cumplir un plazo o un presupuesto cuando cada partida tiene un valor optimista, uno más probable y uno pesimista. Las partidas se suman una tras otra; el cronograma con actividades en paralelo lo calcula el programa que lo tiene, como TRAMA, y publica aquí su resultado.",
   riesgos: "Priorizar los riesgos por qué tan probables son y cuánto afectarían, de 1 a 5.",
   arbol: "Comparar alternativas cuando el resultado depende de eventos con probabilidad: gana la de mayor valor monetario esperado.",
   registro: "Todas las decisiones del proyecto, con la fase, el análisis que las sustenta, quién decidió y cuándo. Queda como constancia de lo que llevó a ejecutar el proyecto así."
