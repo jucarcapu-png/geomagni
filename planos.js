@@ -182,6 +182,13 @@ function pintarDetalle() {
       <div id="listaCarpetas"><p class="planos-vacio">Cargando documentos…</p></div>
     </section>
 
+    <section class="planos-hojas planos-decisiones" aria-labelledby="tituloDecisiones">
+      <div class="planos-hojas__cabeza">
+        <h3 id="tituloDecisiones" class="planos-subtitulo">Análisis y registro de decisiones</h3>
+      </div>
+      <div id="decisionesProyecto"><p class="planos-vacio">Cargando herramientas…</p></div>
+    </section>
+
     <h3 class="planos-subtitulo">Miembros <span>(${miembros.length} de ${MAX_MIEMBROS})</span></h3>
     <div class="tabla-envoltura">
       <table class="tabla tabla--admin planos-miembros">
@@ -694,10 +701,25 @@ async function cargarDocumentos(pid, fid) {
   if (pid === actual) pintarCarpetas(pid);
 }
 
+// WEB-058: herramientas de decisión (AHP, Pareto, Monte Carlo, riesgos, árbol) y registro de decisiones
+// del proyecto, dentro de la misma página y con los mismos permisos: miran los miembros, anotan
+// quienes suben y quitan el administrador o el coordinador.
+async function montarDecisiones(pid) {
+  const caja = $("#decisionesProyecto");
+  const p = proyectos.find((x) => x.id === pid);
+  if (!caja || !p) return;
+  try {
+    const m = await import("./decisiones-ui.js");
+    if (pid !== actual) return;
+    m.montar(caja, { S, pid, yo, puedeGuardar: puedeSubir(p), puedeBorrar: reparteAcceso(p),
+      incidencias: () => incidenciasPorProyecto.get(pid) || [] });
+  } catch (err) { caja.innerHTML = '<p class="planos-vacio">No se pudieron cargar las herramientas de decisión.</p>'; }
+}
+
 function pintar() {
   pintarLista();
   pintarDetalle();
-  if (actual) { cargarHojas(actual); cargarIncidencias(actual); cargarCarpetas(actual); pintarAvance(actual); }
+  if (actual) { cargarHojas(actual); cargarIncidencias(actual); cargarCarpetas(actual); pintarAvance(actual); montarDecisiones(actual); }
   $("#bloqueCrear").hidden = !puedeCrear;
   $("#avisoSinPlan").hidden = puedeCrear;
 }

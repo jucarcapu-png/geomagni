@@ -428,6 +428,27 @@ service cloud.firestore {
       // Leen los miembros; crean administradores y editores (siempre «Abierta»). Administradores y editores
       // cambian título, descripción, responsable, fecha límite y estado; el responsable (aunque sea lector)
       // solo cambia el estado. No se borran: se cierran.
+      // WEB-058: registro de decisiones del proyecto («decision log» del PMI). Cada entrada dice qué se
+      // decidió, en qué fase, con qué análisis y por qué. Lo ven los miembros, lo anotan quienes suben
+      // (a su propio nombre y con la hora del servidor), nadie lo reescribe y solo lo quitan el
+      // administrador o el coordinador, para que quede como constancia.
+      match /decisiones/{did} {
+        function decisionValida(d) {
+          return d.keys().hasOnly(['herramienta', 'titulo', 'fase', 'decision', 'justificacion', 'datos', 'resultado', 'creadoPor', 'creado'])
+            && d.herramienta in ['ahp', 'pareto', 'montecarlo', 'riesgos', 'arbol', 'ninguna']
+            && texto(d.titulo, 150) && d.titulo.size() > 0
+            && d.fase in ['inicio', 'planeacion', 'diseno', 'ejecucion', 'monitoreo', 'cierre', 'demolicion', 'otra']
+            && texto(d.decision, 300) && d.decision.size() > 0
+            && texto(d.justificacion, 2000)
+            && texto(d.datos, 20000) && texto(d.resultado, 5000);
+        }
+        allow read: if admin() || miembro();
+        allow create: if sube() && decisionValida(request.resource.data)
+          && request.resource.data.creadoPor == yo() && request.resource.data.creado == request.time;
+        allow update: if false;
+        allow delete: if reparteAcceso();
+      }
+
       match /incidencias/{iid} {
         function estadoInc(v) { return v in ['Abierta', 'En curso', 'Resuelta', 'Cerrada']; }
         function fechaInc(v) { return v is string && (v == '' || v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')); }
