@@ -60,19 +60,25 @@ const DESCRIPCION_FUNCION = {
 // quien no esta en la carpeta no la ve ni ve lo que hay dentro, aunque sea miembro. «Escritores»
 // suben y miran; «lectores» solo miran. Las reparte quien reparte el acceso del proyecto.
 const TIPOS_DOC = { informe_diario: "Informe diario", informe_semanal: "Informe semanal",
+                    informe_powerbi: "Informe de Power BI",
                     plano: "Plano", foto: "Fotografía", otro: "Otro documento" };
+// WEB-050: los informes de Power BI que arma TRAMA (o cualquiera del proyecto) se suben como archivo.
+// La página lee sus páginas y visuales, y de una plantilla .pbit también tablas y medidas; para ver
+// los datos o editarlo se descarga y se abre en Power BI Desktop, que es gratuito.
+const ES_POWERBI = /\.(pbix|pbit)$/i;
 const MAX_DOC = 100 * 1024 * 1024;
 const SDK_DOC = "https://www.gstatic.com/firebasejs/10.12.2/";
 const BUCKET_DOC = "gs://usuarios-geomagni.firebasestorage.app";
-const FORMATOS_DOC = ".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.csv,.txt";
+const FORMATOS_DOC = ".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.csv,.txt,.pbix,.pbit";
 // Tipo de cada formato, tal como lo aceptan las reglas de Storage. Algunos navegadores entregan el
 // archivo sin tipo (un .csv en un equipo sin Office, por ejemplo), y «application/octet-stream» lo
 // rechazan las reglas con un error que no dice por qué: se deduce de la extensión.
 const TIPO_POR_EXT = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png",
   webp: "image/webp", doc: "application/msword", xls: "application/vnd.ms-excel", csv: "text/csv", txt: "text/plain",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
-const TIPO_ADMITIDO = /^(application\/pdf|image\/(jpeg|png|webp)|application\/vnd\.openxmlformats-officedocument\..*|application\/msword|application\/vnd\.ms-excel|text\/csv|text\/plain)$/;
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  pbix: "application/vnd.ms-powerbi.pbix", pbit: "application/vnd.ms-powerbi.pbit" };
+const TIPO_ADMITIDO = /^(application\/pdf|image\/(jpeg|png|webp)|application\/vnd\.openxmlformats-officedocument\..*|application\/msword|application\/vnd\.ms-excel|application\/vnd\.ms-powerbi\.(pbix|pbit)|text\/csv|text\/plain)$/;
 const tipoDoc = (file) => {
   if (TIPO_ADMITIDO.test(file.type || "")) return file.type;
   const ext = (file.name.split(".").pop() || "").toLowerCase();
@@ -699,8 +705,9 @@ function pintarCarpetas(pid) {
           : `<ul class="planos-docs">${docs.map((d) => `
               <li data-doc="${esc(d.id)}">
                 <span class="planos-doc-tipo">${esc(TIPOS_DOC[d.tipo] || "Documento")}</span>
-                <button class="boton-texto planos-doc-abrir" type="button">${esc(d.nombre)}</button>
+                <button class="boton-texto planos-doc-abrir" type="button"${ES_POWERBI.test(d.nombre || "") ? ' title="Descargar para abrirlo en Power BI Desktop"' : ""}>${esc(d.nombre)}</button>
                 <span class="planos-meta">${esc(pesoLegible(d.tamano || 0))} · ${esc(d.subidoPor || "")}</span>
+                ${ES_POWERBI.test(d.nombre || "") ? '<button class="boton-texto planos-doc-pbi" type="button">Ver contenido</button>' : ""}
                 ${(reparte || d.subidoPor === yo()) ? '<button class="boton-texto planos-doc-borrar" type="button">Quitar</button>' : ""}
               </li>`).join("")}</ul>`}</div>
     </article>`;
@@ -1050,6 +1057,31 @@ function enlazar() {
       const url = await St.getDownloadURL(St.ref(St.getStorage(S.app, BUCKET_DOC), d.archivo));
       window.open(url, "_blank", "noopener");
     } catch (err) { estado(errorTexto(err), "error"); }
+    b.disabled = false;
+  });
+
+  // WEB-050: ver qué trae un informe de Power BI sin salir de la página. Se descarga con el mismo
+  // permiso que abrirlo (storage.rules) y se lee en el navegador con powerbi-lector.js.
+  det.addEventListener("click", async (e) => {
+    const b = e.target.closest(".planos-doc-pbi");
+    if (!b) return;
+    const li = b.closest("li");
+    const abierto = li.querySelector(".pbi-resumen, .pbi-error");
+    if (abierto) { abierto.remove(); b.textContent = "Ver contenido"; return; }
+    const fid = b.closest(".planos-carpeta").dataset.carpeta;
+    const d = (docsPorCarpeta.get(actual + "/" + fid) || []).find((x) => x.id === li.dataset.doc);
+    if (!d) return;
+    b.disabled = true;
+    b.textContent = "Leyendo…";
+    try {
+      const [St, L] = await Promise.all([import(SDK_DOC + "firebase-storage.js"), import("./powerbi-lector.js")]);
+      const bytes = await St.getBytes(St.ref(St.getStorage(S.app, BUCKET_DOC), d.archivo));
+      li.insertAdjacentHTML("beforeend", L.resumenHTML(await L.leerPowerBI(bytes), esc));
+      b.textContent = "Ocultar contenido";
+    } catch (err) {
+      li.insertAdjacentHTML("beforeend", `<p class="planos-meta pbi-error">${esc(err && err.code ? errorTexto(err) : (err && err.message) || "No se pudo leer el informe.")}</p>`);
+      b.textContent = "Ocultar";
+    }
     b.disabled = false;
   });
 
