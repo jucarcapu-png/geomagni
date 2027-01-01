@@ -22,6 +22,10 @@ const HERRAMIENTAS = [
 ];
 const NOMBRE_TIPO = { texto: "Texto", nube: "Nube", flecha: "Flecha", rectangulo: "Rectángulo" };
 // WEB-040: incidencias en proyectos/{pid}/incidencias, ligadas a un punto (x, y relativos) de una hoja.
+// WEB-058: causa opcional de la incidencia, para agrupar el Pareto del análisis de decisiones.
+// La misma lista que acepta firestore.rules.
+export const CAUSAS_INC = ["Diseño", "Interferencia entre disciplinas", "Especificación", "Cantidades",
+  "Constructabilidad", "Cambio del dueño", "Proveedor o contratista", "Seguridad", "Ambiental", "Clima", "Otra"];
 export const ESTADOS_INC = { "Abierta": "#C0262D", "En curso": "#E8730C", "Resuelta": "#1E7A46", "Cerrada": "#6B6470" };
 export const vencida = (i) => !!i.fechaLimite && (i.estado === "Abierta" || i.estado === "En curso")
   && i.fechaLimite < new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -318,6 +322,7 @@ export async function abrirVisor({ S, proyecto, hoja: hojaInicial, versiones: li
         <label>Responsable<select name="responsable"${dis("responsable")}><option value="">Sin asignar</option>${miembros.map((m) => `<option${m === d.responsable ? " selected" : ""}>${esc(m)}</option>`).join("")}</select></label>
         <label>Fecha límite<input name="fechaLimite" type="date" value="${esc(d.fechaLimite)}"${dis("fechaLimite")}></label>
       </div>
+      <label>Causa<select name="causa"${dis("causa")}><option value="">Sin causa</option>${CAUSAS_INC.map((c) => `<option${c === (d.causa || "") ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>
       <label>Estado<select name="estado"${dis("estado")}>${Object.keys(ESTADOS_INC).map((s) => `<option${s === d.estado ? " selected" : ""}>${s}</option>`).join("")}</select></label>
       ${!nueva && vencida(d) ? `<p class="visor__vence">Venció el ${esc(d.fechaLimite)}.</p>` : ""}
       ${soloEstado ? `<p class="visor__ficha-meta">Usted es el responsable: puede cambiar el estado.</p>` : ""}
@@ -349,7 +354,8 @@ export async function abrirVisor({ S, proyecto, hoja: hojaInicial, versiones: li
         const p = est.fichaPunto;
         const numero = incidencias.reduce((m, x) => Math.max(m, x.numero || 0), 0) + 1;
         const datos = { numero, titulo: v("titulo").slice(0, 150), descripcion: v("descripcion").slice(0, 2000),
-          responsable: v("responsable"), estado: "Abierta", fechaLimite: v("fechaLimite"), hoja: hoja.id, hojaNumero: hoja.numero,
+          responsable: v("responsable"), estado: "Abierta", fechaLimite: v("fechaLimite"), causa: CAUSAS_INC.includes(v("causa")) ? v("causa") : "",
+          hoja: hoja.id, hojaNumero: hoja.numero,
           x: Math.min(1, Math.max(0, p[0])), y: Math.min(1, Math.max(0, p[1])),
           creadoPor: correo, creado: ahora, actualizadoPor: correo, actualizado: ahora };
         const ref = await S.F.addDoc(S.F.collection(S.db, "proyectos", proyecto.id, "incidencias"), datos);
@@ -359,7 +365,7 @@ export async function abrirVisor({ S, proyecto, hoja: hojaInicial, versiones: li
       } else {
         const cambios = puedeAnotar
           ? { titulo: v("titulo").slice(0, 150), descripcion: v("descripcion").slice(0, 2000), responsable: v("responsable"),
-              fechaLimite: v("fechaLimite"), estado: v("estado") }
+              fechaLimite: v("fechaLimite"), estado: v("estado"), causa: CAUSAS_INC.includes(v("causa")) ? v("causa") : "" }
           : { estado: v("estado") };
         await S.F.updateDoc(S.F.doc(S.db, "proyectos", proyecto.id, "incidencias", existente.id),
           Object.assign({}, cambios, { actualizadoPor: correo, actualizado: ahora }));

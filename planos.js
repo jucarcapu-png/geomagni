@@ -33,7 +33,10 @@ const opcionesRol = (p, disponibles, rol) => {
 };
 // WEB-051: oficios frecuentes, solo como sugerencia. El cargo se escribe libre: cada proyecto anade el suyo.
 const CARGOS = ["Interventor", "Gerente de proyecto", "Planeador", "Profesional de costos", "Analista HSE",
-                "Comprador", "Residente de obra", "Profesional de ejecución", "Diseñador", "Operario"];
+                "Comprador", "Residente de obra", "Profesional de ejecución", "Diseñador", "Operario",
+                // WEB-066: cargos del lado del dueño y jurídica para el control de cambios (el cargo sigue siendo libre).
+                "Asesor jurídico", "Solicitante", "Profesional de recibo", "Funcionario autorizado",
+                "Gestor profesional de gestión contractual"];
 const MAX_CARGO = 60;
 const DISCIPLINAS = { ninguna: "Sin disciplina", arquitectura: "Arquitectura", estructura: "Estructura",
                       instalaciones: "Instalaciones", sanitaria: "Sanitaria", electrica: "Eléctrica",
@@ -180,6 +183,27 @@ function pintarDetalle() {
       </div>
       ${reparte ? '<p class="planos-meta">Cada carpeta se abre a quien usted decida: unos suben y miran, otros solo miran. Quien no esté en ella no la ve.</p>' : ""}
       <div id="listaCarpetas"><p class="planos-vacio">Cargando documentos…</p></div>
+    </section>
+
+    <section class="planos-hojas planos-decisiones" aria-labelledby="tituloDecisiones">
+      <div class="planos-hojas__cabeza">
+        <h3 id="tituloDecisiones" class="planos-subtitulo">Análisis y registro de decisiones</h3>
+      </div>
+      <div id="decisionesProyecto"><p class="planos-vacio">Cargando herramientas…</p></div>
+    </section>
+
+    <section class="planos-hojas planos-riesgos" aria-labelledby="tituloRiesgos">
+      <div class="planos-hojas__cabeza">
+        <h3 id="tituloRiesgos" class="planos-subtitulo">Registro de riesgos</h3>
+      </div>
+      <div id="riesgosProyecto"><p class="planos-vacio">Cargando riesgos…</p></div>
+    </section>
+
+    <section class="planos-hojas planos-cambios" aria-labelledby="tituloCambios">
+      <div class="planos-hojas__cabeza">
+        <h3 id="tituloCambios" class="planos-subtitulo">Control de cambios en ejecución</h3>
+      </div>
+      <div id="cambiosProyecto"><p class="planos-vacio">Cargando el control de cambios…</p></div>
     </section>
 
     <h3 class="planos-subtitulo">Miembros <span>(${miembros.length} de ${MAX_MIEMBROS})</span></h3>
@@ -694,10 +718,52 @@ async function cargarDocumentos(pid, fid) {
   if (pid === actual) pintarCarpetas(pid);
 }
 
+// WEB-058: herramientas de decisión (AHP, Pareto, Monte Carlo, riesgos, árbol) y registro de decisiones
+// del proyecto, dentro de la misma página y con los mismos permisos: miran los miembros, anotan
+// quienes suben y quitan el administrador o el coordinador.
+async function montarDecisiones(pid) {
+  const caja = $("#decisionesProyecto");
+  const p = proyectos.find((x) => x.id === pid);
+  if (!caja || !p) return;
+  try {
+    const m = await import("./decisiones-ui.js");
+    if (pid !== actual) return;
+    m.montar(caja, { S, pid, yo, puedeGuardar: puedeSubir(p), puedeBorrar: reparteAcceso(p),
+      incidencias: () => incidenciasPorProyecto.get(pid) || [], miembros: () => (p.correos || []).slice() });
+  } catch (err) { caja.innerHTML = '<p class="planos-vacio">No se pudieron cargar las herramientas de decisión.</p>'; }
+}
+
+// WEB-059: registro de riesgos del proyecto. Miran los miembros; crean y editan quienes suben; el dueño de
+// un riesgo actualiza su estado y su revisión; quitan el administrador o el coordinador.
+async function montarRiesgos(pid) {
+  const caja = $("#riesgosProyecto");
+  const p = proyectos.find((x) => x.id === pid);
+  if (!caja || !p) return;
+  try {
+    const m = await import("./riesgos-ui.js");
+    if (pid !== actual) return;
+    m.montar(caja, { S, pid, yo, puedeEditar: puedeSubir(p), puedeBorrar: reparteAcceso(p), miembros: () => (p.correos || []).slice() });
+  } catch (err) { caja.innerHTML = '<p class="planos-vacio">No se pudo cargar el registro de riesgos.</p>'; }
+}
+
+// WEB-066: control de cambios en ejecución. Permisos por rol y por cargo: la interventoría radica,
+// jurídica y el área (administrador o coordinador) aceptan o rechazan.
+async function montarCambios(pid) {
+  const caja = $("#cambiosProyecto");
+  const p = proyectos.find((x) => x.id === pid);
+  if (!caja || !p) return;
+  try {
+    const m = await import("./cambios-ui.js");
+    if (pid !== actual) return;
+    m.montar(caja, { S, pid, yo, puedeSubir: puedeSubir(p), reparte: reparteAcceso(p),
+      cargo: () => ((p.cargos || {})[yo()] || ""), miembros: () => (p.correos || []).slice() });
+  } catch (err) { caja.innerHTML = '<p class="planos-vacio">No se pudo cargar el control de cambios.</p>'; }
+}
+
 function pintar() {
   pintarLista();
   pintarDetalle();
-  if (actual) { cargarHojas(actual); cargarIncidencias(actual); cargarCarpetas(actual); pintarAvance(actual); }
+  if (actual) { cargarHojas(actual); cargarIncidencias(actual); cargarCarpetas(actual); pintarAvance(actual); montarDecisiones(actual); montarRiesgos(actual); montarCambios(actual); }
   $("#bloqueCrear").hidden = !puedeCrear;
   $("#avisoSinPlan").hidden = puedeCrear;
 }
