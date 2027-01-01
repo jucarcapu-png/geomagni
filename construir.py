@@ -1262,6 +1262,7 @@ def p_admin():
             <button type="button" role="tab" aria-selected="false" data-admin="mensajes">Mensajes</button>
             <button type="button" role="tab" aria-selected="false" data-admin="sugerencias">Ideas</button>
             <button type="button" role="tab" aria-selected="false" data-admin="pedidos">Compras</button>
+            <button type="button" role="tab" aria-selected="false" data-admin="proyectos">Proyectos</button>
             <button type="button" role="tab" aria-selected="false" data-admin="visitas">Visitas</button>
           </div>
           <input class="admin-buscar" id="buscarAdmin" type="search" placeholder="Buscar por nombre, correo o ciudad" aria-label="Buscar">
@@ -1302,6 +1303,25 @@ def p_cuenta():
         <div id="bloqueLicencia" hidden>
           <h2>Mi licencia de TRAMA</h2>
           <div id="licencia"><p>Cargando…</p></div>
+        </div>
+        <div id="bloqueDispositivos" hidden>
+          <h2>Mis dispositivos</h2>
+          <p>Autorice los aparatos desde los que quiere ver su información: su computador, su celular o su tableta. Cada uno recibe un código de seis cifras que se escribe en el aparato; mientras no lo confirme, queda pendiente.</p>
+          <div id="listaDispositivos"><p>Cargando…</p></div>
+          <form class="formulario" id="formDispositivo" novalidate>
+            <div class="planos-fila">
+              <div class="campo"><label for="dispNombre">Cómo lo llama</label>
+                <input id="dispNombre" name="nombre" type="text" maxlength="60" required placeholder="Portátil de la oficina"></div>
+              <div class="campo"><label for="dispTipo">Qué es</label>
+                <select id="dispTipo" name="tipo">
+                  <option value="computador">Computador</option>
+                  <option value="celular">Celular</option>
+                  <option value="tableta">Tableta</option>
+                </select></div>
+            </div>
+            <button class="boton boton--morado" type="submit">Registrar el dispositivo</button>
+            <p class="formulario__nota" role="status">Cerrar a distancia la sesión de un dispositivo todavía no es posible: hace falta activar la facturación del proyecto. Retirarlo de esta lista sí lo quita de sus dispositivos autorizados.</p>
+          </form>
         </div>
       </div>
     </div>

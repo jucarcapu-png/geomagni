@@ -209,6 +209,68 @@ async function iniciar() {
     });
   }
 
+  // ---------- WEB-056: dispositivos autorizados ----------
+  // Cada quien decide desde que aparatos quiere ver su informacion. El codigo de seis cifras se
+  // escribe en el aparato; hasta que su dueño lo confirma aqui, el dispositivo queda pendiente.
+  // El QR y el enlace por correo no estan: el correo exige facturacion y el QR, otra libreria.
+  const TIPOS_DISP = { computador: "Computador", celular: "Celular", tableta: "Tableta" };
+  async function pintarDispositivos(uid) {
+    const caja = $("#listaDispositivos");
+    if (!caja) return;
+    try {
+      const r = await F.getDocs(F.collection(db, "usuarios", uid, "dispositivos"));
+      const lista = r.docs.map((d) => Object.assign({ id: d.id }, d.data()))
+        .sort((a, b) => (b.creado && b.creado.toMillis ? b.creado.toMillis() : 0) - (a.creado && a.creado.toMillis ? a.creado.toMillis() : 0));
+      caja.innerHTML = lista.length ? `<ul class="lista-equipos">${lista.map((d) => `
+        <li><span><strong>${esc(d.nombre)}</strong> · ${esc(TIPOS_DISP[d.tipo] || d.tipo)}<br>
+          <small>${d.estado === "autorizado" ? "Autorizado" : "Pendiente · código " + esc(d.codigo)}</small></span>
+          <span class="lista-equipos__acciones">
+            ${d.estado === "pendiente" ? `<button class="boton-texto disp-confirmar" data-id="${esc(d.id)}" type="button">Ya lo escribí</button>` : ""}
+            <button class="boton-texto disp-quitar" data-id="${esc(d.id)}" type="button">Retirar</button>
+          </span></li>`).join("")}</ul>`
+        : "<p>Todavía no ha autorizado ningún dispositivo.</p>";
+    } catch (err) { caja.innerHTML = "<p>No se pudieron leer sus dispositivos.</p>"; }
+  }
+
+  const fDisp = $("#formDispositivo");
+  if (fDisp) {
+    fDisp.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const user = auth.currentUser;
+      if (!user) return;
+      const nombre = fDisp.nombre.value.trim().slice(0, 60);
+      if (nombre.length < 2) { avisar(fDisp, "Escriba cómo llama a ese dispositivo.", "error"); return; }
+      ocupado(fDisp, true);
+      try {
+        // Seis cifras al azar, con ceros a la izquierda si hacen falta.
+        const codigo = String(Math.floor(Math.random() * 1000000)).padStart(6, "0");
+        await F.addDoc(F.collection(db, "usuarios", user.uid, "dispositivos"), {
+          nombre, tipo: fDisp.tipo.value, codigo, estado: "pendiente", creado: F.serverTimestamp() });
+        fDisp.reset();
+        avisar(fDisp, "Dispositivo registrado. Escriba el código en el aparato y pulse «Ya lo escribí».", "exito");
+        await pintarDispositivos(user.uid);
+      } catch (err) { avisar(fDisp, mensajeError(err), "error"); }
+      ocupado(fDisp, false);
+    });
+  }
+  const cajaDisp = $("#listaDispositivos");
+  if (cajaDisp) cajaDisp.addEventListener("click", async (e) => {
+    const b = e.target.closest(".disp-confirmar, .disp-quitar");
+    if (!b) return;
+    const user = auth.currentUser;
+    if (!user) return;
+    const ref = F.doc(db, "usuarios", user.uid, "dispositivos", b.dataset.id);
+    b.disabled = true;
+    try {
+      if (b.classList.contains("disp-confirmar")) {
+        await F.updateDoc(ref, { estado: "autorizado", autorizado: F.serverTimestamp() });
+      } else {
+        await F.deleteDoc(ref);
+      }
+      await pintarDispositivos(user.uid);
+    } catch (err) { b.disabled = false; }
+  });
+
   // ---------- WEB-048: entrar o inscribirse con Google ----------
   // Una sola puerta para los dos formularios. Si es la primera vez, se crea la ficha con lo que
   // Google entrega —nombre y correo— y el resto queda en blanco para completarlo en «Mi cuenta».
@@ -286,11 +348,13 @@ async function iniciar() {
     if (!user.emailVerified) {
       $("#bloqueVerificar").hidden = false;
       $("#bloqueLicencia").hidden = true;
+      if ($("#bloqueDispositivos")) $("#bloqueDispositivos").hidden = true;
       if (new URLSearchParams(location.search).get("nueva")) est.textContent = "Cuenta creada. Le enviamos un correo para confirmar su dirección.";
       return;
     }
     $("#bloqueVerificar").hidden = true;
     $("#bloqueLicencia").hidden = false;
+    if ($("#bloqueDispositivos")) { $("#bloqueDispositivos").hidden = false; await pintarDispositivos(user.uid); }
     await pintarLicencia(user);
     await bloqueSugerencias(user);
   });
@@ -463,10 +527,10 @@ async function iniciar() {
     let datos;
     try {
       const leerTodo = async (c) => (await F.getDocs(F.collection(db, c))).docs.map((d) => Object.assign({ id: d.id }, d.data()));
-      const [usuarios, licencias, equipos, pedidos, mensajes, sugerencias] = await Promise.all(
-        ["usuarios", "licencias", "equipos", "pedidos", "mensajes", "sugerencias"].map(leerTodo));
+      const [usuarios, licencias, equipos, pedidos, mensajes, sugerencias, proyectos] = await Promise.all(
+        ["usuarios", "licencias", "equipos", "pedidos", "mensajes", "sugerencias", "proyectos"].map(leerTodo));
       const porId = (l) => Object.fromEntries(l.map((x) => [x.id, x]));
-      datos = { usuarios, lic: porId(licencias), eq: porId(equipos), pedidos, mensajes, sugerencias };
+      datos = { usuarios, lic: porId(licencias), eq: porId(equipos), pedidos, mensajes, sugerencias, proyectos };
     } catch (err) {
       est.textContent = "No se pudieron leer los datos. Revise que las reglas de Firestore con la función admin() estén publicadas.";
       est.className = "error";
@@ -481,7 +545,11 @@ async function iniciar() {
     const sinResponder = datos.sugerencias.filter((s) => !s.respondida).length;
     // Quien pidio que se publicara su idea y espera la aprobacion (WEB-044).
     const porAprobar = datos.sugerencias.filter((s) => s.pidePublica && !s.publica).length;
+    // WEB-053: cuantos administran un proyecto, que no es lo mismo que cuantos estan inscritos.
+    const administradores = new Set();
+    datos.proyectos.forEach((p) => (p.admins || []).forEach((c) => administradores.add(c)));
     $("#cifrasAdmin").innerHTML = [["Inscritos", datos.usuarios.length], ["Licencias vigentes", vigentes],
+      ["Proyectos", datos.proyectos.length], ["Administradores", administradores.size],
       ["Mensajes nuevos", nuevos], ["Ideas por aprobar", porAprobar], ["Ideas sin responder", sinResponder],
       ["Compras", datos.pedidos.length]]
       .map(([t, n]) => `<div><strong>${n}</strong><span>${t}</span></div>`).join("");
@@ -512,6 +580,8 @@ async function iniciar() {
                 ${l && v > hoy ? '<button class="boton-texto admin-desactivar" type="button">Desactivar</button>' : ""}
               </div></td></tr>`;
           }).join("")}</tbody></table></div>` : '<p class="ayuda">No hay inscritos que coincidan.</p>';
+      } else if (vista === "proyectos") {
+        vistaProyectos(caja, coincide);
       } else if (vista === "mensajes") {
         const filas = datos.mensajes.filter((m) => coincide(m.nombre, m.correo, m.asunto, m.mensaje, m.tipo))
           .sort((a, b) => (b.creado ? b.creado.toMillis() : 0) - (a.creado ? a.creado.toMillis() : 0));
@@ -577,6 +647,34 @@ async function iniciar() {
           <div><h3>De dónde llegan</h3><ul class="barras">${barras(origenes, max(origenes))}</ul></div>
         </div>`;
     }
+
+    // WEB-053: la ficha de cada proyecto. GEOMAGNI ve quien lo administra, quien lo coordina y quien
+    // esta dentro con su rol y su cargo. Es solo lectura: desde aqui no se toca ningun proyecto.
+    const vistaProyectos = (caja, coincide) => {
+      const ROL = { patrocinador: "Patrocinador", coordinador: "Coordinador", equipo: "Equipo", interesado: "Interesado",
+                    dueno: "Dueño", residente: "Residente", ejecutor: "Ejecutor", disenador: "Diseñador" };
+      const filas = datos.proyectos
+        .filter((p) => coincide(p.nombre, p.propietarioCorreo, (p.correos || []).join(" "), p.coordinador))
+        .sort((a, b) => (b.creado ? b.creado.toMillis() : 0) - (a.creado ? a.creado.toMillis() : 0));
+      caja.innerHTML = filas.length ? `<div class="tabla-envoltura"><table class="tabla tabla--admin"><thead><tr>
+        <th>Proyecto</th><th>Quién lo administra</th><th>Coordinador</th><th>Miembros</th><th>Modelo de roles</th></tr></thead><tbody>
+        ${filas.map((p) => {
+          const miembros = (p.correos || []).map((c) => {
+            const rol = (p.roles || {})[c] || (c === p.propietarioCorreo ? "patrocinador" : "equipo");
+            const cargo = (p.cargos || {})[c];
+            return `${esc(c)} — ${esc(ROL[rol] || rol)}${cargo ? " · " + esc(cargo) : ""}`;
+          });
+          return `<tr>
+            <td><strong>${esc(p.nombre)}</strong><br><small>${esc(p.descripcion || "")}</small><br><small>${fecha(p.creado)}</small></td>
+            <td>${(p.admins || []).map(esc).join("<br>")}<br><small>Propietario: ${esc(p.propietarioCorreo || "")}</small></td>
+            <td>${p.coordinador ? esc(p.coordinador) : "<small>Sin coordinador</small>"}</td>
+            <td>${(p.correos || []).length}
+              <details><summary>Ver la ficha</summary><small>${miembros.join("<br>")}</small></details></td>
+            <td>${(p.versionRoles || 1) === 2 ? "Actual (PMI)" : "Anterior"}</td></tr>`;
+        }).join("")}</tbody></table></div>
+        <p class="ayuda">Bloquear o eliminar una cuenta exige una función con el Admin SDK y la facturación activa del proyecto; todavía no está disponible.</p>`
+        : '<p class="ayuda">No hay proyectos que coincidan.</p>';
+    };
 
     $$("[data-admin]").forEach((b) => b.addEventListener("click", () => {
       vista = b.dataset.admin;

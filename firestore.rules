@@ -42,6 +42,32 @@ service cloud.firestore {
       allow update: if propio(uid)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nombre', 'empresa', 'cargo', 'telefono', 'pais', 'ciudad']);
       allow delete: if false;
+
+      // WEB-056: los dispositivos que cada quien autoriza para ver su informacion. Son suyos y de
+      // nadie mas: solo el dueño de la cuenta los lee y los mueve, y el administrador del sitio los
+      // lee para el panel maestro. Un dispositivo nace «pendiente» con un codigo de seis cifras; se
+      // vuelve «autorizado» cuando su dueño lo confirma. Cerrar la sesion de un dispositivo a
+      // distancia NO se hace aqui: exige revocar la credencial con el Admin SDK.
+      match /dispositivos/{did} {
+        function dispositivoValido(d) {
+          return d.keys().hasOnly(['nombre', 'tipo', 'codigo', 'estado', 'creado', 'autorizado', 'ultimaVez'])
+            && texto(d.nombre, 60) && d.nombre.size() > 1
+            && d.tipo in ['computador', 'celular', 'tableta']
+            && d.codigo is string && d.codigo.matches('^[0-9]{6}$')
+            && d.estado in ['pendiente', 'autorizado'];
+        }
+        allow read: if propio(uid) || admin();
+        allow create: if propio(uid) && dispositivoValido(request.resource.data)
+          && request.resource.data.estado == 'pendiente'
+          && request.resource.data.creado == request.time
+          && !('autorizado' in request.resource.data);
+        // Al confirmarlo solo cambian el estado y la fecha; el codigo y el nombre no se reescriben.
+        allow update: if propio(uid) && dispositivoValido(request.resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estado', 'autorizado', 'ultimaVez'])
+          && request.resource.data.creado == resource.data.creado
+          && request.resource.data.codigo == resource.data.codigo;
+        allow delete: if propio(uid);
+      }
     }
 
     // Licencia de TRAMA: una por cuenta, solo con correo confirmado, no editable.
@@ -296,7 +322,10 @@ service cloud.firestore {
             && d.correos.toSet().size() == d.correos.size()
             && elProyecto().correos.hasAll(d.correos);
         }
-        allow read: if reparteAcceso() || (miembro() && yo() in resource.data.correos);
+        // WEB-053: el administrador del sitio LEE cualquier carpeta, por decision expresa del usuario
+        // («Geomagni… puede visualizar toda la informacion»). Solo lee: no crea, no cambia, no borra.
+        // Esto hay que decirlo en los terminos antes de publicar el panel (Ley 1581 de 2012).
+        allow read: if admin() || reparteAcceso() || (miembro() && yo() in resource.data.correos);
         allow create: if reparteAcceso() && carpetaValida(request.resource.data)
           && request.resource.data.creadoPor == yo()
           && request.resource.data.creado == request.time
@@ -309,7 +338,7 @@ service cloud.firestore {
 
         // Los documentos de la carpeta: los informes y cualquier otro archivo que se comparta alli.
         match /documentos/{did} {
-          allow read: if reparteAcceso() || (miembro() && yo() in laCarpeta().correos);
+          allow read: if admin() || reparteAcceso() || (miembro() && yo() in laCarpeta().correos);
           allow create: if (reparteAcceso() || (miembro() && yo() in laCarpeta().escritores))
             && request.resource.data.keys().hasOnly(['nombre', 'archivo', 'tipo', 'tamano', 'subidoPor', 'creado'])
             && texto(request.resource.data.nombre, 160) && request.resource.data.nombre.size() > 0
