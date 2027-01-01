@@ -140,6 +140,7 @@ PIE = """<footer class="pie">
           <li><a href="planes.html#preguntas">Preguntas frecuentes</a></li>
           <li><a href="inscripcion.html">Inscripción</a></li>
           <li><a href="ayuda.html">Centro de ayuda</a></li>
+          <li><a href="permisos.html">Quién ve cada proyecto</a></li>
           <li><a href="novedades.html">Novedades de TRAMA</a></li>
         </ul>
       </div>
@@ -1275,6 +1276,7 @@ def p_cuenta():
           <p><button class="boton boton--morado" id="yaConfirme" type="button">Ya lo confirmé</button> <button class="boton-texto" id="reenviarVerificacion" type="button">Reenviar correo</button></p>
         </div>
         <p class="cuenta-planos" data-cuenta="dentro" hidden><a class="boton boton--contorno-oscuro" href="planos.html">Planos: mis proyectos compartidos</a></p>
+        <p class="cuenta-planos cuenta-planos--ayuda" data-cuenta="dentro" hidden>¿No ve ningún proyecto o no sabe quién puede invitarlo? Lea <a href="permisos.html">quién ve cada proyecto</a>.</p>
         <div id="bloqueLicencia" hidden>
           <h2>Mi licencia de TRAMA</h2>
           <div id="licencia"><p>Cargando…</p></div>
@@ -1371,7 +1373,7 @@ def p_ayuda():
   <section class="seccion">
     <div class="contenedor" style="max-width:880px">
       <nav class="ayuda-indice" aria-label="Contenido">
-        <a href="#requisitos">Requisitos</a><a href="#instalar">Instalación</a><a href="#sesion">Primer inicio de sesión</a><a href="#equipos">Equipos y licencia</a><a href="#problemas">Problemas frecuentes</a><a href="#reportar">Reportar un error</a>
+        <a href="#requisitos">Requisitos</a><a href="#instalar">Instalación</a><a href="#sesion">Primer inicio de sesión</a><a href="#equipos">Equipos y licencia</a><a href="#problemas">Problemas frecuentes</a><a href="#plataforma">Proyectos compartidos</a><a href="#reportar">Reportar un error</a>
       </nav>
 
       <h2 id="requisitos">Requisitos previstos</h2>
@@ -1413,6 +1415,9 @@ def p_ayuda():
         <details><summary>TRAMA se ve lento o no abre las vistas 3D</summary><p>En equipos sin tarjeta gráfica dedicada TRAMA trabaja en modo compatible por procesador y es más lento. Como está en etapa de pruebas, cuéntenos qué equipo usa: nos ayuda a mejorar la compatibilidad.</p></details>
       </div>
 
+      <h2 id="plataforma">Proyectos compartidos en el sitio</h2>
+      <p>Esta página trata del programa que se instala en su computador. Si su duda es sobre los proyectos que se comparten aquí en el sitio —por qué no ve ninguno, quién puede invitarlo o qué puede hacer cada miembro—, la respuesta está en <a href="permisos.html">quién ve cada proyecto</a>.</p>
+
       <h2 id="reportar">Reportar un error</h2>
       <p>TRAMA está en pruebas y sus comentarios son muy valiosos. Escríbanos desde <a href="contacto.html">Contacto</a> o por WhatsApp con: qué estaba haciendo, qué esperaba que pasara, qué pasó, la versión de TRAMA y su versión de Windows. Si puede, adjunte una captura de pantalla.</p>
     </div>
@@ -1420,6 +1425,135 @@ def p_ayuda():
 %s""" % FRANJA
     documento("ayuda.html", "Centro de ayuda · GEOMAGNI TECNOLOGÍAS",
               "Requisitos, instalación, primer inicio de sesión y solución de problemas de TRAMA.", cuerpo)
+
+# ---------------------------------------------------------------- MANUAL: quién da acceso a quién (WEB-052)
+# Explica en palabras llanas lo que construyó WEB-051. Si cambian los permisos, esta página cambia con ellos.
+def p_permisos():
+    cuerpo = encabezado("Quién ve cada proyecto", "Plataforma", "Quién ve cada proyecto",
+                        "Cómo se reparte el acceso en TRAMA: quién crea el proyecto, quién lo coordina y quién mira. "
+                        "Explicado sin tecnicismos.")
+    cuerpo += """
+  <section class="seccion">
+    <div class="contenedor" style="max-width:880px">
+      <nav class="ayuda-indice" aria-label="Contenido">
+        <a href="#empezar">Acabo de registrarme</a><a href="#esquema">Los tres niveles</a><a href="#quien-hace-que">Quién hace qué</a><a href="#tres-cosas">Función, rol y cargo</a><a href="#invitar">Cómo invitar</a><a href="#preguntas">Preguntas</a>
+      </nav>
+
+      <h2 id="empezar">Acabo de registrarme y no veo ningún proyecto</h2>
+      <p>Es lo normal, y no es un error. Una cuenta nueva no trae proyectos: usted verá uno cuando <strong>lo cree</strong> o cuando <strong>alguien lo invite</strong>. Mientras tanto, la página de Planos se ve vacía a propósito.</p>
+      <p>Para <strong>crear</strong> un proyecto y publicarlo hace falta un <a href="planes.html">plan de pago vigente</a>. Para <strong>participar</strong> en el proyecto de otra persona no hace falta pagar nada: si lo invitan, entra con su cuenta gratuita.</p>
+
+      <h2 id="esquema">Los tres niveles, de un vistazo</h2>
+      <p>El acceso baja en cascada. Cada nivel reparte hacia el de abajo y nunca hacia arriba.</p>
+      <figure class="permisos-esquema">
+        <svg class="esquema-ancho" viewBox="0 0 680 330" role="img" aria-labelledby="tituloEsquema descEsquema">
+          <title id="tituloEsquema">Los tres niveles de acceso de un proyecto</title>
+          <desc id="descEsquema">El administrador crea el proyecto y nombra a un coordinador. El coordinador da acceso al equipo y a los interesados. El equipo trabaja en el proyecto y los interesados miran y reciben avisos.</desc>
+          <rect x="190" y="14" width="300" height="74" rx="14" fill="#EBE1F4" stroke="#6B2FA0" stroke-width="2"/>
+          <text x="340" y="44" text-anchor="middle" font-family="inherit" font-size="17" font-weight="700" fill="#4A1F70">Administrador</text>
+          <text x="340" y="68" text-anchor="middle" font-family="inherit" font-size="13" fill="#4A1F70">Crea el proyecto. Manda en todo.</text>
+          <line x1="340" y1="88" x2="340" y2="118" stroke="#6B2FA0" stroke-width="2"/>
+          <polygon points="340,128 334,116 346,116" fill="#6B2FA0"/>
+          <text x="352" y="110" font-family="inherit" font-size="12" fill="#6B2FA0">nombra a</text>
+
+          <rect x="190" y="128" width="300" height="74" rx="14" fill="#FFE4CC" stroke="#8A3A00" stroke-width="2"/>
+          <text x="340" y="158" text-anchor="middle" font-family="inherit" font-size="17" font-weight="700" fill="#8A3A00">Coordinador</text>
+          <text x="340" y="182" text-anchor="middle" font-family="inherit" font-size="13" fill="#8A3A00">Uno por proyecto. Reparte el acceso.</text>
+          <line x1="340" y1="202" x2="340" y2="222" stroke="#8A3A00" stroke-width="2"/>
+          <line x1="170" y1="222" x2="510" y2="222" stroke="#8A3A00" stroke-width="2"/>
+          <line x1="170" y1="222" x2="170" y2="246" stroke="#8A3A00" stroke-width="2"/>
+          <line x1="510" y1="222" x2="510" y2="246" stroke="#8A3A00" stroke-width="2"/>
+          <polygon points="170,256 164,244 176,244" fill="#8A3A00"/>
+          <polygon points="510,256 504,244 516,244" fill="#8A3A00"/>
+
+          <rect x="30" y="256" width="280" height="60" rx="14" fill="#F3F4F6" stroke="#9CA3AF" stroke-width="2"/>
+          <text x="170" y="282" text-anchor="middle" font-family="inherit" font-size="16" font-weight="700" fill="#374151">Equipo</text>
+          <text x="170" y="303" text-anchor="middle" font-family="inherit" font-size="13" fill="#374151">Trabaja en el proyecto</text>
+
+          <rect x="370" y="256" width="280" height="60" rx="14" fill="#F3F4F6" stroke="#9CA3AF" stroke-width="2"/>
+          <text x="510" y="282" text-anchor="middle" font-family="inherit" font-size="16" font-weight="700" fill="#374151">Interesados</text>
+          <text x="510" y="303" text-anchor="middle" font-family="inherit" font-size="13" fill="#374151">Miran y reciben avisos</text>
+        </svg>
+        <svg class="esquema-estrecho" viewBox="0 0 340 392" aria-hidden="true" focusable="false">
+          <rect x="20" y="10" width="300" height="74" rx="14" fill="#EBE1F4" stroke="#6B2FA0" stroke-width="2"/>
+          <text x="170" y="40" text-anchor="middle" font-family="inherit" font-size="17" font-weight="700" fill="#4A1F70">Administrador</text>
+          <text x="170" y="64" text-anchor="middle" font-family="inherit" font-size="13" fill="#4A1F70">Crea el proyecto. Manda en todo.</text>
+          <line x1="170" y1="84" x2="170" y2="110" stroke="#6B2FA0" stroke-width="2"/>
+          <polygon points="170,120 164,108 176,108" fill="#6B2FA0"/>
+          <text x="182" y="104" font-family="inherit" font-size="12" fill="#6B2FA0">nombra a</text>
+
+          <rect x="20" y="120" width="300" height="74" rx="14" fill="#FFE4CC" stroke="#8A3A00" stroke-width="2"/>
+          <text x="170" y="150" text-anchor="middle" font-family="inherit" font-size="17" font-weight="700" fill="#8A3A00">Coordinador</text>
+          <text x="170" y="174" text-anchor="middle" font-family="inherit" font-size="13" fill="#8A3A00">Uno por proyecto. Reparte el acceso.</text>
+          <line x1="44" y1="194" x2="44" y2="348" stroke="#8A3A00" stroke-width="2"/>
+          <line x1="44" y1="248" x2="64" y2="248" stroke="#8A3A00" stroke-width="2"/>
+          <polygon points="74,248 62,242 62,254" fill="#8A3A00"/>
+          <line x1="44" y1="348" x2="64" y2="348" stroke="#8A3A00" stroke-width="2"/>
+          <polygon points="74,348 62,342 62,354" fill="#8A3A00"/>
+
+          <rect x="74" y="218" width="246" height="60" rx="14" fill="#F3F4F6" stroke="#9CA3AF" stroke-width="2"/>
+          <text x="197" y="244" text-anchor="middle" font-family="inherit" font-size="16" font-weight="700" fill="#374151">Equipo</text>
+          <text x="197" y="265" text-anchor="middle" font-family="inherit" font-size="13" fill="#374151">Trabaja en el proyecto</text>
+
+          <rect x="74" y="318" width="246" height="60" rx="14" fill="#F3F4F6" stroke="#9CA3AF" stroke-width="2"/>
+          <text x="197" y="344" text-anchor="middle" font-family="inherit" font-size="16" font-weight="700" fill="#374151">Interesados</text>
+          <text x="197" y="365" text-anchor="middle" font-family="inherit" font-size="13" fill="#374151">Miran y reciben avisos</text>
+        </svg>
+        <figcaption>Quien crea el proyecto lo administra. Nombra <strong>un</strong> coordinador, y ese coordinador es quien va dando acceso al resto.</figcaption>
+      </figure>
+
+      <h2 id="quien-hace-que">Quién hace qué</h2>
+      <div class="tabla-envoltura">
+        <table class="tabla tabla--admin">
+          <thead><tr><th>Puede…</th><th>Administrador</th><th>Coordinador</th><th>Equipo</th><th>Interesado</th></tr></thead>
+          <tbody>
+            <tr><td>Ver los planos del proyecto</td><td>Sí</td><td>Sí</td><td>Sí</td><td>Sí</td></tr>
+            <tr><td>Subir planos y anotarlos</td><td>Sí</td><td>Según su función</td><td>Según su función</td><td>No</td></tr>
+            <tr><td>Invitar y quitar miembros</td><td>Sí</td><td>Sí</td><td>No</td><td>No</td></tr>
+            <tr><td>Nombrar al coordinador</td><td>Sí</td><td>No</td><td>No</td><td>No</td></tr>
+            <tr><td>Nombrar a otro administrador</td><td>Sí</td><td>No</td><td>No</td><td>No</td></tr>
+            <tr><td>Cambiar el nombre del proyecto</td><td>Sí</td><td>No</td><td>No</td><td>No</td></tr>
+            <tr><td>Eliminar el proyecto</td><td>Solo quien lo creó</td><td>No</td><td>No</td><td>No</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="nota-clara">El coordinador manda dentro de <strong>su</strong> proyecto y solo ahí. Una misma persona puede coordinar varios proyectos, pero cada proyecto tiene un coordinador, no dos.</p>
+
+      <h2 id="tres-cosas">Función, rol y cargo: tres cosas distintas</h2>
+      <p>En el panel verá tres columnas que suelen confundirse. Sirven para cosas diferentes:</p>
+      <ul class="lista-chequeo lista-chequeo--clara">
+        <li><strong>La función</strong> dice <em>qué puede tocar</em>: administrador, editor o lector. Es la que manda de verdad sobre los planos.</li>
+        <li><strong>El rol</strong> dice <em>quién es</em> en el proyecto, al modo del PMI: patrocinador, coordinador, equipo o interesado. El de coordinador, además, reparte el acceso.</li>
+        <li><strong>El cargo</strong> dice <em>a qué se dedica</em>: interventor, planeador, profesional de costos, analista HSE, comprador, residente de obra, operario… Se escribe libre, cada proyecto pone los suyos y no cambia los permisos de nadie.</li>
+      </ul>
+      <p>Así, una misma persona puede ser <strong>lector</strong> de función, <strong>interesado</strong> de rol y <strong>interventor</strong> de cargo, y las tres cosas son ciertas a la vez.</p>
+
+      <h2 id="invitar">Cómo invitar a alguien</h2>
+      <ol class="ayuda-pasos">
+        <li><strong>Abra su proyecto</strong> en <a href="planos.html">Planos</a>. El panel de miembros solo lo ven el administrador y el coordinador.</li>
+        <li><strong>Escriba el correo</strong> de la persona. Tiene que ser el mismo con el que vaya a entrar.</li>
+        <li><strong>Elija su función:</strong> administrador, editor o lector. Es lo que decide si podrá subir planos o solo verlos.</li>
+        <li><strong>Elija su rol y escriba su cargo</strong>, si quiere dejar constancia de quién es y a qué se dedica.</li>
+        <li><strong>Guarde.</strong> Desde ese momento esa persona es miembro del proyecto.</li>
+      </ol>
+      <p class="nota-clara"><strong>Si esa persona todavía no tiene cuenta</strong>, su correo ya queda apuntado como miembro, pero no verá nada hasta que <a href="inscripcion.html">cree su cuenta con ese mismo correo</a> y la confirme. No hace falta volver a invitarla: al entrar, el proyecto la estará esperando.</p>
+
+      <h2 id="preguntas">Preguntas que nos hacen</h2>
+      <div class="faq">
+        <details><summary>Invité a alguien y dice que no ve el proyecto</summary><p>Casi siempre es una de tres cosas: entró con un correo distinto al que usted escribió, todavía no confirmó su correo, o aún no creó la cuenta. Compruebe en el panel de miembros que el correo está escrito igual, sin espacios.</p></details>
+        <details><summary>¿Puedo tener dos coordinadores?</summary><p>No. Cada proyecto tiene un coordinador, para que siempre se sepa quién responde por el acceso. Si necesita otra persona con mando, nómbrela administrador.</p></details>
+        <details><summary>Soy el coordinador y no puedo quitar a un administrador</summary><p>Es a propósito. El coordinador reparte el acceso del equipo y de los interesados; a los administradores solo los cambia otro administrador.</p></details>
+        <details><summary>Cambié el rol del coordinador y se quedó sin coordinador el proyecto</summary><p>También es a propósito: el coordinador es quien lleva ese rol, así que al quitárselo el puesto queda libre. Désele el rol de coordinador a quien corresponda y el proyecto vuelve a tenerlo.</p></details>
+        <details><summary>¿Necesito pagar para que me inviten?</summary><p>No. Pagar hace falta para crear proyectos y publicarlos. Si lo invitan al proyecto de otra persona, entra con su cuenta gratuita.</p></details>
+        <details><summary>Quité a alguien del proyecto, ¿qué pasa con lo que hizo?</summary><p>Deja de ver el proyecto de inmediato. Los planos y las anotaciones que subió se quedan: son del proyecto, no suyos.</p></details>
+      </div>
+
+      <p class="permisos-cierre">¿Le quedó alguna duda? Escríbanos desde <a href="contacto.html">Contacto</a> y la resolvemos; si es frecuente, la añadimos aquí.</p>
+    </div>
+  </section>
+%s""" % FRANJA
+    documento("permisos.html", "Quién ve cada proyecto · GEOMAGNI TECNOLOGÍAS",
+              "Cómo se reparte el acceso en la plataforma de TRAMA: administrador, coordinador, equipo e interesados.", cuerpo)
 
 # ---------------------------------------------------------------- LÍNEA VISUAL: una imagen por año
 # Para agregar un año: ponga la imagen en img/anios/<año>.jpg y una entrada al comienzo de esta lista.
@@ -1459,7 +1593,7 @@ def p_linea_visual():
               "La imagen de cada año de GEOMAGNI y la arquitectura que representa.", cuerpo)
 
 # ---------------------------------------------------------------- MAPA DEL SITIO (WEB-013)
-PAGINAS_PUBLICAS = ["index.html", "productos.html", "capacidades.html", "ideas.html", "planes.html", "descargas.html", "novedades.html", "ayuda.html", "nosotros.html",
+PAGINAS_PUBLICAS = ["index.html", "productos.html", "capacidades.html", "ideas.html", "planes.html", "descargas.html", "novedades.html", "ayuda.html", "permisos.html", "nosotros.html",
                     "trabaja.html", "contacto.html", "inscripcion.html", "terminos.html", "privacidad.html", "linea-visual.html"]
 
 def mapa_del_sitio():
@@ -1476,6 +1610,6 @@ def mapa_del_sitio():
 if __name__ == "__main__":
     print("Generando páginas:")
     p_inicio(); p_productos(); p_planes(); p_descargas(); p_nosotros(); p_trabaja(); p_contacto(); p_privacidad(); p_terminos()
-    p_inscripcion(); p_ingresar(); p_cuenta(); p_planos(); p_capacidades(); p_ideas(); p_admin(); p_novedades(); p_ayuda(); p_linea_visual()
+    p_inscripcion(); p_ingresar(); p_cuenta(); p_planos(); p_capacidades(); p_ideas(); p_admin(); p_novedades(); p_ayuda(); p_permisos(); p_linea_visual()
     mapa_del_sitio()
     print("Listo.")

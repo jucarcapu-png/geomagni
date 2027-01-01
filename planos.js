@@ -108,6 +108,7 @@ function pintarDetalle() {
     caja.innerHTML = `<div class="planos-sin-seleccion"><h2>Planos</h2><p>${puedeCrear
       ? "Cree un proyecto e invite a su equipo por correo. Cada miembro tiene una función: administrador, editor o lector."
       : "Aquí verá los proyectos a los que lo inviten. Para crear sus propios proyectos necesita un plan de pago de TRAMA."}</p>
+      <p class="planos-meta">¿Cómo funciona el acceso? Lea <a href="permisos.html">quién ve cada proyecto</a>.</p>
       ${puedeCrear ? "" : '<p><a class="boton boton--naranja" href="planes.html">Ver planes</a></p>'}</div>`;
     return;
   }
@@ -184,6 +185,7 @@ function pintarDetalle() {
     })()}${admin && !p.coordinador ? " · Aún no hay coordinador: désele ese rol a alguien para que reparta el acceso." : ""}</p>
 
     ${reparte ? `
+    <p class="planos-meta planos-meta--ayuda">Función, rol y cargo son tres cosas distintas: <a href="permisos.html">así se reparte el acceso</a>.</p>
     <form class="formulario planos-invitar" id="formInvitar" novalidate>
       <h3>Invitar a un miembro</h3>
       <div class="planos-fila">
