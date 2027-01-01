@@ -50,6 +50,24 @@ const DESCRIPCION_FUNCION = {
   lectores: "Solo consulta los planos"
 };
 
+// WEB-049: carpetas de documentos. Son las que deciden que ve cada interesado DENTRO del proyecto:
+// quien no esta en la carpeta no la ve ni ve lo que hay dentro, aunque sea miembro. «Escritores»
+// suben y miran; «lectores» solo miran. Las reparte quien reparte el acceso del proyecto.
+const TIPOS_DOC = { informe_diario: "Informe diario", informe_semanal: "Informe semanal",
+                    plano: "Plano", foto: "Fotografía", otro: "Otro documento" };
+const MAX_DOC = 100 * 1024 * 1024;
+const SDK_DOC = "https://www.gstatic.com/firebasejs/10.12.2/";
+const BUCKET_DOC = "gs://usuarios-geomagni.firebasestorage.app";
+const FORMATOS_DOC = ".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.csv,.txt";
+const carpetasPorProyecto = new Map();   // pid -> [carpetas]
+const docsPorCarpeta = new Map();        // pid/fid -> [documentos]
+// WEB-054: el registro de interesados del PMI. Quien recibe los avisos del proyecto se guarda en el
+// mapa «avisos»; sin casilla se entiende que si los recibe, para que los proyectos de antes no cambien
+// de conducta. El envio de esos avisos por correo no esta hecho: exige facturacion activa.
+const recibeAvisos = (p, correo) => ((p && p.avisos) || {})[correo] !== false;
+const pesoLegible = (n) => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB"
+  : n >= 1024 ? Math.round(n / 1024) + " kB" : n + " B";
+
 let S = null;           // { app, auth, db, F }
 let usuario = null;
 let proyectos = [];     // { id, ...datos }
@@ -153,10 +171,21 @@ function pintarDetalle() {
       <div id="listaIncidencias"><p class="planos-vacio">Cargando incidencias…</p></div>
     </section>
 
+    <div class="planos-avance" id="avanceProyecto"></div>
+
+    <section class="planos-hojas planos-carpetas" aria-labelledby="tituloCarpetas">
+      <div class="planos-hojas__cabeza">
+        <h3 id="tituloCarpetas" class="planos-subtitulo">Documentos</h3>
+        ${reparte ? '<button class="boton boton--morado planos-carpeta-nueva" type="button">Crear carpeta</button>' : ""}
+      </div>
+      ${reparte ? '<p class="planos-meta">Cada carpeta se abre a quien usted decida: unos suben y miran, otros solo miran. Quien no esté en ella no la ve.</p>' : ""}
+      <div id="listaCarpetas"><p class="planos-vacio">Cargando documentos…</p></div>
+    </section>
+
     <h3 class="planos-subtitulo">Miembros <span>(${miembros.length} de ${MAX_MIEMBROS})</span></h3>
     <div class="tabla-envoltura">
       <table class="tabla tabla--admin planos-miembros">
-        <thead><tr><th>Correo</th><th>Función</th><th>Rol (PMI)</th><th>Cargo</th><th>Disciplina</th>${reparte ? "<th></th>" : ""}</tr></thead>
+        <thead><tr><th>Correo</th><th>Función</th><th>Rol (PMI)</th><th>Cargo</th><th>Disciplina</th><th>Avisos</th>${reparte ? "<th></th>" : ""}</tr></thead>
         <tbody>${miembros.map((m) => {
           const esProp = m.correo === p.propietarioCorreo;
           const rol = rolDe(p, m.correo);
@@ -182,6 +211,8 @@ function pintarDetalle() {
             <td>${datosEditables
               ? `<select class="planos-disciplina" aria-label="Disciplina de ${esc(m.correo)}">${opciones(DISCIPLINAS, discDe(p, m.correo))}</select>`
               : esc(DISCIPLINAS[discDe(p, m.correo)] || "")}</td>
+            <td><label class="planos-aviso"><input type="checkbox" class="planos-avisos"${recibeAvisos(p, m.correo) ? " checked" : ""}${
+              (reparte || m.correo === yo()) ? "" : " disabled"} aria-label="Avisos para ${esc(m.correo)}"><span>Recibe</span></label></td>
             ${reparte ? `<td>${editable ? '<button class="boton-texto planos-quitar" type="button">Quitar</button>' : ""}</td>` : ""}
           </tr>`;
         }).join("")}</tbody>
@@ -195,6 +226,10 @@ function pintarDetalle() {
       const partes = Object.keys(cuenta).map((r) => `${cuenta[r]} ${nombreRol(r).toLowerCase()}${cuenta[r] > 1 && r !== "equipo" ? "s" : ""}`);
       return "Registro de interesados: " + esc(partes.join(" · "));
     })()}${admin && !p.coordinador ? " · Aún no hay coordinador: désele ese rol a alguien para que reparta el acceso." : ""}</p>
+    <p class="planos-meta planos-registro">
+      <button class="boton-texto planos-exportar" type="button">Exportar el registro de interesados</button>
+      · Los avisos por correo todavía no se envían: falta activar la facturación del proyecto.
+    </p>
     ${versionRoles(p) === 1 ? `<p class="planos-meta planos-modelo">Este proyecto usa el <strong>modelo de roles anterior</strong>, y se sigue usando igual que siempre.${
       admin ? (tieneRolAnterior(p)
         ? " Cuando ningún miembro lleve un rol de antes, podrá pasarlo al modelo de ahora."
@@ -276,6 +311,7 @@ async function cargarHojas(pid, forzar) {
   } catch (err) { if (pid === actual && $("#listaHojas")) $("#listaHojas").innerHTML = `<p class="planos-vacio">${esc(errorTexto(err))}</p>`; return; }
   if (pid !== actual || !$("#listaHojas")) return;
   pintarHojas(pid);
+  pintarAvance(pid);
 }
 
 function pintarHojas(pid) {
@@ -411,6 +447,7 @@ async function cargarIncidencias(pid, forzar) {
     }
   } catch (err) { if (pid === actual && $("#listaIncidencias")) $("#listaIncidencias").innerHTML = `<p class="planos-vacio">${esc(errorTexto(err))}</p>`; return; }
   pintarIncidencias(pid);
+  pintarAvance(pid);
 }
 
 function pintarIncidencias(pid) {
@@ -557,10 +594,110 @@ async function subirPlanos(p) {
   } catch (err) { estado("No se pudo abrir el asistente. Revise su conexión.", "error"); }
 }
 
+// Quien reparte el acceso pide TODAS las carpetas; los demas solo aquellas en las que estan. Son dos
+// consultas distintas a proposito: las reglas rechazan que un miembro pida la coleccion entera, y esa
+// negativa es justo lo que garantiza que nadie descubra una carpeta que no le abrieron.
+async function cargarCarpetas(pid, forzar) {
+  const caja = $("#listaCarpetas");
+  if (!caja) return;
+  if (!forzar && carpetasPorProyecto.has(pid)) { pintarCarpetas(pid); return; }
+  const p = proyectos.find((x) => x.id === pid);
+  if (!p) return;
+  try {
+    const col = S.F.collection(S.db, "proyectos", pid, "carpetas");
+    const consulta = reparteAcceso(p) ? col : S.F.query(col, S.F.where("correos", "array-contains", yo()));
+    const r = await S.F.getDocs(consulta);
+    const lista = r.docs.map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "", "es"));
+    carpetasPorProyecto.set(pid, lista);
+  } catch (err) {
+    if (pid === actual && $("#listaCarpetas")) $("#listaCarpetas").innerHTML = `<p class="planos-vacio">${esc(errorTexto(err))}</p>`;
+    return;
+  }
+  if (pid !== actual) return;
+  pintarCarpetas(pid);
+}
+
+// WEB-054: el avance de un vistazo, para que un interesado no tenga que preguntar como va la obra.
+// Son las cifras que ya estan cargadas; lo que todavia no llego se dice, en vez de enseñar un cero.
+function pintarAvance(pid) {
+  const caja = $("#avanceProyecto");
+  if (!caja) return;
+  const hojas = hojasPorProyecto.get(pid);
+  const incidencias = incidenciasPorProyecto.get(pid);
+  const carpetas = carpetasPorProyecto.get(pid);
+  const docs = (carpetas || []).reduce((n, c) => {
+    const d = docsPorCarpeta.get(pid + "/" + c.id);
+    return d === undefined ? n : n + d.length;
+  }, 0);
+  const abiertas = incidencias === undefined ? null
+    : incidencias.filter((i) => (i.estado || "abierta") !== "cerrada").length;
+  const dato = (v, uno, varios) => v === null || v === undefined
+    ? '<span class="planos-avance__dato"><strong>…</strong> <span>cargando</span></span>'
+    : `<span class="planos-avance__dato"><strong>${v}</strong> <span>${v === 1 ? uno : varios}</span></span>`;
+  caja.innerHTML = dato(hojas === undefined ? null : hojas.filter((h) => !h.suprimida).length, "hoja de planos", "hojas de planos")
+    + dato(abiertas, "incidencia abierta", "incidencias abiertas")
+    + dato(carpetas === undefined ? null : carpetas.length, "carpeta a su nombre", "carpetas a su nombre")
+    + dato(carpetas === undefined ? null : docs, "documento", "documentos");
+}
+
+function pintarCarpetas(pid) {
+  const caja = $("#listaCarpetas");
+  if (!caja) return;
+  const p = proyectos.find((x) => x.id === pid);
+  const lista = carpetasPorProyecto.get(pid) || [];
+  const reparte = reparteAcceso(p);
+  if (!lista.length) {
+    caja.innerHTML = `<p class="planos-vacio">${reparte
+      ? "Todavía no hay carpetas. Cree una y decida quién entra en ella."
+      : "Todavía no le han abierto ninguna carpeta de este proyecto."}</p>`;
+    return;
+  }
+  caja.innerHTML = lista.map((c) => {
+    const puedoSubir = reparte || (c.escritores || []).includes(yo());
+    const docs = docsPorCarpeta.get(pid + "/" + c.id);
+    return `
+    <article class="planos-carpeta" data-carpeta="${esc(c.id)}">
+      <div class="planos-carpeta__cabeza">
+        <div>
+          <h4>${esc(c.nombre)}</h4>
+          ${c.descripcion ? `<p class="planos-meta">${esc(c.descripcion)}</p>` : ""}
+          <p class="planos-meta">${(c.escritores || []).length} suben · ${(c.lectores || []).length} solo miran${
+            reparte ? ` · <button class="boton-texto planos-carpeta-editar" type="button">Cambiar quién entra</button>` : ""}</p>
+        </div>
+        ${puedoSubir ? '<button class="boton boton--contorno-oscuro planos-doc-subir" type="button">Subir documento</button>' : ""}
+      </div>
+      <div class="planos-carpeta__docs">${docs === undefined
+        ? '<p class="planos-vacio">Cargando…</p>'
+        : docs.length === 0
+          ? '<p class="planos-vacio">Sin documentos todavía.</p>'
+          : `<ul class="planos-docs">${docs.map((d) => `
+              <li data-doc="${esc(d.id)}">
+                <span class="planos-doc-tipo">${esc(TIPOS_DOC[d.tipo] || "Documento")}</span>
+                <button class="boton-texto planos-doc-abrir" type="button">${esc(d.nombre)}</button>
+                <span class="planos-meta">${esc(pesoLegible(d.tamano || 0))} · ${esc(d.subidoPor || "")}</span>
+                ${(reparte || d.subidoPor === yo()) ? '<button class="boton-texto planos-doc-borrar" type="button">Quitar</button>' : ""}
+              </li>`).join("")}</ul>`}</div>
+    </article>`;
+  }).join("");
+  lista.forEach((c) => { if (!docsPorCarpeta.has(pid + "/" + c.id)) cargarDocumentos(pid, c.id); });
+  pintarAvance(pid);
+}
+
+async function cargarDocumentos(pid, fid) {
+  try {
+    const r = await S.F.getDocs(S.F.collection(S.db, "proyectos", pid, "carpetas", fid, "documentos"));
+    const lista = r.docs.map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (b.creado && b.creado.seconds || 0) - (a.creado && a.creado.seconds || 0));
+    docsPorCarpeta.set(pid + "/" + fid, lista);
+  } catch (err) { docsPorCarpeta.set(pid + "/" + fid, []); }
+  if (pid === actual) pintarCarpetas(pid);
+}
+
 function pintar() {
   pintarLista();
   pintarDetalle();
-  if (actual) { cargarHojas(actual); cargarIncidencias(actual); }
+  if (actual) { cargarHojas(actual); cargarIncidencias(actual); cargarCarpetas(actual); pintarAvance(actual); }
   $("#bloqueCrear").hidden = !puedeCrear;
   $("#avisoSinPlan").hidden = puedeCrear;
 }
@@ -673,6 +810,240 @@ function enlazar() {
   det.addEventListener("click", accionHoja);
   det.addEventListener("click", verHoja);
   det.addEventListener("click", verIncidencia);
+  // ---- WEB-054: avisos y registro de interesados ----
+  // La casilla la mueve quien reparte para cualquiera, y cada cual para si mismo. Son dos permisos
+  // distintos en las reglas; aqui es el mismo gesto, y si no le corresponde la casilla va deshabilitada.
+  det.addEventListener("change", async (e) => {
+    const casilla = e.target.closest(".planos-avisos");
+    if (!casilla) return;
+    const p = proyectos.find((x) => x.id === actual);
+    const correo = casilla.closest("tr").dataset.correo;
+    if (!p || !correo) return;
+    const avisos = Object.assign({}, p.avisos || {});
+    if (casilla.checked) delete avisos[correo]; else avisos[correo] = false;
+    casilla.disabled = true;
+    try {
+      await S.F.updateDoc(S.F.doc(S.db, "proyectos", p.id), { avisos, actualizado: S.F.serverTimestamp() });
+      p.avisos = avisos;
+    } catch (err) {
+      casilla.checked = !casilla.checked;
+      estado(errorTexto(err), "error");
+    }
+    casilla.disabled = false;
+  });
+
+  // El registro sale como CSV, que es lo que abre Excel sin pedir nada. Se arma en el navegador:
+  // los datos ya estan cargados y no hace falta molestar al servidor.
+  det.addEventListener("click", (e) => {
+    if (!e.target.closest(".planos-exportar")) return;
+    const p = proyectos.find((x) => x.id === actual);
+    if (!p) return;
+    const campo = (v) => '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"';
+    const filas = [["Correo", "Función", "Rol", "Cargo", "Disciplina", "Recibe avisos"]];
+    (p.correos || []).forEach((c) => filas.push([c, FUNCIONES[funcionDe(p, c)] || "", nombreRol(rolDe(p, c)),
+      cargoDe(p, c), DISCIPLINAS[discDe(p, c)] || "", recibeAvisos(p, c) ? "Sí" : "No"]));
+    // El BOM hace que Excel lea bien las tildes.
+    const csv = "\ufeff" + filas.map((f) => f.map(campo).join(";")).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    a.download = "interesados-" + (p.nombre || "proyecto").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^A-Za-z0-9._-]+/g, "_").slice(0, 60) + ".csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  });
+
+  // ---- WEB-049: carpetas y documentos ----
+  // El formulario de una carpeta se arma con los miembros del proyecto: para cada uno se elige si
+  // sube, si solo mira o si no entra. Asi queda explicito, en vez de escribir correos a mano.
+  function formularioCarpeta(p, c) {
+    const miembros = (p.correos || []).slice().sort((a, b) => a.localeCompare(b, "es"));
+    const estado = (correo) => (c && (c.escritores || []).includes(correo)) ? "escritores"
+      : (c && (c.lectores || []).includes(correo)) ? "lectores" : "no";
+    return `
+    <form class="formulario planos-carpeta-form" novalidate>
+      <h4>${c ? "Quién entra en «" + esc(c.nombre) + "»" : "Carpeta nueva"}</h4>
+      ${c ? "" : `
+      <div class="campo"><label for="carpNombre">Nombre</label>
+        <input id="carpNombre" name="nombre" type="text" maxlength="120" required placeholder="Informes semanales"></div>
+      <div class="campo"><label for="carpDesc">Para qué es (opcional)</label>
+        <input id="carpDesc" name="descripcion" type="text" maxlength="300" placeholder="Avance de obra de cada semana"></div>`}
+      <div class="tabla-envoltura">
+        <table class="tabla tabla--admin">
+          <thead><tr><th>Miembro</th><th>En esta carpeta</th></tr></thead>
+          <tbody>${miembros.map((m) => `
+            <tr data-correo="${esc(m)}"><td>${esc(m)}</td>
+              <td><select class="planos-carpeta-quien" aria-label="Acceso de ${esc(m)}">
+                <option value="no"${estado(m) === "no" ? " selected" : ""}>No entra</option>
+                <option value="lectores"${estado(m) === "lectores" ? " selected" : ""}>Solo mira</option>
+                <option value="escritores"${estado(m) === "escritores" ? " selected" : ""}>Sube y mira</option>
+              </select></td></tr>`).join("")}</tbody>
+        </table>
+      </div>
+      <div class="planos-carpeta-form__pie">
+        <button class="boton boton--morado" type="submit">${c ? "Guardar" : "Crear carpeta"}</button>
+        <button class="boton-texto planos-carpeta-cancelar" type="button">Cancelar</button>
+      </div>
+    </form>`;
+  }
+
+  function leerCarpetaForm(form) {
+    const escritores = [], lectores = [];
+    $$(".planos-carpeta-quien", form).forEach((s) => {
+      const correo = s.closest("tr").dataset.correo;
+      if (s.value === "escritores") escritores.push(correo);
+      else if (s.value === "lectores") lectores.push(correo);
+    });
+    return { escritores, lectores, correos: [...escritores, ...lectores] };
+  }
+
+  det.addEventListener("click", (e) => {
+    const b = e.target.closest(".planos-carpeta-nueva, .planos-carpeta-editar");
+    if (!b) return;
+    const p = proyectos.find((x) => x.id === actual);
+    if (!p) return;
+    const art = b.closest(".planos-carpeta");
+    const c = art ? (carpetasPorProyecto.get(actual) || []).find((x) => x.id === art.dataset.carpeta) : null;
+    const viejo = $(".planos-carpeta-form");
+    if (viejo) viejo.remove();
+    const sitio = art || $("#listaCarpetas");
+    sitio.insertAdjacentHTML(art ? "afterend" : "afterbegin", formularioCarpeta(p, c));
+    const form = $(".planos-carpeta-form");
+    form.dataset.carpeta = c ? c.id : "";
+    const primero = $("#carpNombre", form) || $(".planos-carpeta-quien", form);
+    if (primero) primero.focus();
+  });
+
+  det.addEventListener("click", (e) => {
+    if (!e.target.closest(".planos-carpeta-cancelar")) return;
+    const form = e.target.closest(".planos-carpeta-form");
+    if (form) form.remove();
+  });
+
+  det.addEventListener("submit", async (e) => {
+    const form = e.target.closest(".planos-carpeta-form");
+    if (!form) return;
+    e.preventDefault();
+    const p = proyectos.find((x) => x.id === actual);
+    if (!p) return;
+    const fid = form.dataset.carpeta;
+    const { escritores, lectores, correos } = leerCarpetaForm(form);
+    if (!correos.length) { estado("Abra la carpeta al menos a una persona.", "error"); return; }
+    const boton = $("button[type=submit]", form);
+    boton.disabled = true;
+    try {
+      if (fid) {
+        await S.F.updateDoc(S.F.doc(S.db, "proyectos", p.id, "carpetas", fid), {
+          escritores, lectores, correos, actualizado: S.F.serverTimestamp() });
+      } else {
+        const nombre = form.nombre.value.trim().slice(0, 120);
+        if (nombre.length < 2) { estado("Escriba el nombre de la carpeta.", "error"); boton.disabled = false; return; }
+        await S.F.addDoc(S.F.collection(S.db, "proyectos", p.id, "carpetas"), {
+          nombre, descripcion: form.descripcion.value.trim().slice(0, 300),
+          escritores, lectores, correos, creadoPor: yo(),
+          creado: S.F.serverTimestamp(), actualizado: S.F.serverTimestamp() });
+      }
+      form.remove();
+      await cargarCarpetas(p.id, true);
+    } catch (err) { estado(errorTexto(err), "error"); boton.disabled = false; }
+  });
+
+  // Subir un documento a la carpeta: primero el archivo a Storage y despues su ficha en Firestore,
+  // en ese orden, para que no quede una ficha apuntando a un archivo que nunca llego.
+  det.addEventListener("click", (e) => {
+    const b = e.target.closest(".planos-doc-subir");
+    if (!b) return;
+    const art = b.closest(".planos-carpeta");
+    const fid = art.dataset.carpeta;
+    const viejo = $(".planos-doc-form");
+    if (viejo) viejo.remove();
+    art.insertAdjacentHTML("beforeend", `
+      <form class="formulario planos-doc-form" data-carpeta="${esc(fid)}" novalidate>
+        <div class="planos-fila">
+          <div class="campo"><label for="docArchivo">Archivo</label>
+            <input id="docArchivo" name="archivo" type="file" accept="${FORMATOS_DOC}" required></div>
+          <div class="campo"><label for="docTipo">Qué es</label>
+            <select id="docTipo" name="tipo">${Object.keys(TIPOS_DOC).map((k) =>
+              `<option value="${k}"${k === "informe_diario" ? " selected" : ""}>${TIPOS_DOC[k]}</option>`).join("")}</select></div>
+        </div>
+        <div class="planos-carpeta-form__pie">
+          <button class="boton boton--morado" type="submit">Subir</button>
+          <button class="boton-texto planos-doc-cancelar" type="button">Cancelar</button>
+          <span class="planos-meta planos-doc-estado" role="status"></span>
+        </div>
+      </form>`);
+  });
+
+  det.addEventListener("click", (e) => {
+    if (!e.target.closest(".planos-doc-cancelar")) return;
+    const form = e.target.closest(".planos-doc-form");
+    if (form) form.remove();
+  });
+
+  det.addEventListener("submit", async (e) => {
+    const form = e.target.closest(".planos-doc-form");
+    if (!form) return;
+    e.preventDefault();
+    const fid = form.dataset.carpeta;
+    const file = form.archivo.files[0];
+    const nota = $(".planos-doc-estado", form);
+    if (!file) { nota.textContent = "Elija un archivo."; return; }
+    if (file.size > MAX_DOC) { nota.textContent = "El archivo pasa de 100 MB."; return; }
+    if (file.size === 0) { nota.textContent = "El archivo está vacío."; return; }
+    const boton = $("button[type=submit]", form);
+    boton.disabled = true;
+    nota.textContent = "Subiendo…";
+    try {
+      const St = await import(SDK_DOC + "firebase-storage.js");
+      const limpio = file.name.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 90) || "documento";
+      const ruta = `proyectos/${actual}/carpetas/${fid}/${Date.now()}_${limpio}`;
+      const tarea = St.uploadBytesResumable(St.ref(St.getStorage(S.app, BUCKET_DOC), ruta), file,
+        { contentType: file.type || "application/octet-stream" });
+      await new Promise((ok, mal) => tarea.on("state_changed",
+        (s) => { nota.textContent = "Subiendo… " + Math.round(100 * s.bytesTransferred / (s.totalBytes || 1)) + "%"; }, mal, ok));
+      await S.F.addDoc(S.F.collection(S.db, "proyectos", actual, "carpetas", fid, "documentos"), {
+        nombre: file.name.slice(0, 160), archivo: ruta, tipo: form.tipo.value,
+        tamano: file.size, subidoPor: yo(), creado: S.F.serverTimestamp() });
+      form.remove();
+      docsPorCarpeta.delete(actual + "/" + fid);
+      await cargarDocumentos(actual, fid);
+    } catch (err) { nota.textContent = errorTexto(err); boton.disabled = false; }
+  });
+
+  det.addEventListener("click", async (e) => {
+    const b = e.target.closest(".planos-doc-abrir");
+    if (!b) return;
+    const fid = b.closest(".planos-carpeta").dataset.carpeta;
+    const did = b.closest("li").dataset.doc;
+    const d = (docsPorCarpeta.get(actual + "/" + fid) || []).find((x) => x.id === did);
+    if (!d) return;
+    b.disabled = true;
+    try {
+      const St = await import(SDK_DOC + "firebase-storage.js");
+      const url = await St.getDownloadURL(St.ref(St.getStorage(S.app, BUCKET_DOC), d.archivo));
+      window.open(url, "_blank", "noopener");
+    } catch (err) { estado(errorTexto(err), "error"); }
+    b.disabled = false;
+  });
+
+  det.addEventListener("click", async (e) => {
+    const b = e.target.closest(".planos-doc-borrar");
+    if (!b) return;
+    const fid = b.closest(".planos-carpeta").dataset.carpeta;
+    const li = b.closest("li");
+    const did = li.dataset.doc;
+    const d = (docsPorCarpeta.get(actual + "/" + fid) || []).find((x) => x.id === did);
+    if (!d || !confirm(`¿Quitar «${d.nombre}» de la carpeta?`)) return;
+    b.disabled = true;
+    try {
+      await S.F.deleteDoc(S.F.doc(S.db, "proyectos", actual, "carpetas", fid, "documentos", did));
+      docsPorCarpeta.delete(actual + "/" + fid);
+      await cargarDocumentos(actual, fid);
+    } catch (err) { estado(errorTexto(err), "error"); b.disabled = false; }
+  });
+
   det.addEventListener("click", async (e) => {
     if (!e.target.closest(".planos-subir-version")) return;
     const p = proyectos.find((x) => x.id === actual);

@@ -46,6 +46,34 @@ service firebase.storage {
       allow update, delete: if false;
     }
 
+    // WEB-049: documentos de las carpetas del proyecto (informes diarios, semanales y demas).
+    // Quien no esta en la carpeta no descarga su contenido, aunque sea miembro del proyecto.
+    // Suben los «escritores» de la carpeta y quien reparte el acceso del proyecto; miran todos los
+    // que estan en ella. Hasta 100 MB por archivo y solo formatos de documento, hoja o imagen.
+    match /proyectos/{pid}/carpetas/{fid}/{archivo} {
+      function proyecto() {
+        return firestore.get(/databases/(default)/documents/proyectos/$(pid)).data;
+      }
+      function carpeta() {
+        return firestore.get(/databases/(default)/documents/proyectos/$(pid)/carpetas/$(fid)).data;
+      }
+      function correo() { return request.auth.token.email.lower(); }
+      function verificado() { return request.auth != null && request.auth.token.email_verified == true; }
+      function reparte() {
+        return verificado()
+          && (correo() in proyecto().admins || proyecto().get('coordinador', '') == correo());
+      }
+      allow read: if verificado()
+        && (reparte() || (correo() in proyecto().correos && correo() in carpeta().correos));
+      allow create: if verificado() && resource == null
+        && (reparte() || (correo() in proyecto().correos && correo() in carpeta().escritores))
+        && request.resource.size <= 100 * 1024 * 1024
+        && request.resource.contentType.matches(
+             'application/pdf|image/(jpeg|png|webp)|application/vnd[.]openxmlformats-officedocument[.].*|application/msword|application/vnd[.]ms-excel|text/csv|text/plain');
+      allow update: if false;
+      allow delete: if reparte();
+    }
+
     match /{todo=**} {
       allow read, write: if false;
     }

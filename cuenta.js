@@ -63,6 +63,13 @@ const ERRORES = {
   "auth/user-not-found": "Correo o contraseña incorrectos.",
   "auth/too-many-requests": "Demasiados intentos. Espere unos minutos e inténtelo de nuevo.",
   "auth/network-request-failed": "Sin conexión. Revise su internet.",
+  // WEB-048: entrar con Google.
+  "auth/popup-closed-by-user": "Cerró la ventana de Google antes de terminar. Vuelva a intentarlo.",
+  "auth/cancelled-popup-request": "Se abrió otra ventana de Google. Cierre las demás e inténtelo de nuevo.",
+  "auth/popup-blocked": "Su navegador bloqueó la ventana de Google. Permita las ventanas emergentes de este sitio e inténtelo de nuevo.",
+  "auth/operation-not-allowed": "Entrar con Google todavía no está habilitado en este sitio. Use su correo y contraseña, o escríbanos.",
+  "auth/unauthorized-domain": "Este dominio aún no está autorizado para entrar con Google. Use su correo y contraseña, o escríbanos.",
+  "auth/account-exists-with-different-credential": "Ya hay una cuenta con ese correo creada con contraseña. Entre con su correo y contraseña.",
   "permission-denied": "La solicitud no cumple las condiciones de la licencia."
 };
 const mensajeError = (e) => ERRORES[e && e.code] || "No fue posible completar la operación. Inténtelo de nuevo.";
@@ -201,6 +208,42 @@ async function iniciar() {
       }
     });
   }
+
+  // ---------- WEB-048: entrar o inscribirse con Google ----------
+  // Una sola puerta para los dos formularios. Si es la primera vez, se crea la ficha con lo que
+  // Google entrega —nombre y correo— y el resto queda en blanco para completarlo en «Mi cuenta».
+  // El perfil nace como «profesional»: la licencia de estudiante pide correo institucional y
+  // fechas, que Google no da, así que esa sigue yendo por el formulario largo.
+  async function entrarConGoogle(form, destino) {
+    ocupado(form, true);
+    avisar(form, "Abriendo la ventana de Google…");
+    try {
+      const prov = new A.GoogleAuthProvider();
+      prov.setCustomParameters({ prompt: "select_account" });
+      const { user } = await A.signInWithPopup(auth, prov);
+      const correo = (user.email || "").trim().toLowerCase();
+      if (!correo) throw { code: "auth/invalid-email" };
+      const ref = F.doc(db, "usuarios", user.uid);
+      const ficha = await F.getDoc(ref);
+      if (!ficha.exists()) {
+        let nombre = (user.displayName || "").trim().slice(0, 120);
+        if (nombre.length < 2) nombre = correo.split("@")[0].slice(0, 120);
+        if (nombre.length < 2) nombre = "Usuario";
+        await F.setDoc(ref, { nombre, correo, empresa: "", cargo: "", telefono: "", pais: "", ciudad: "",
+                              perfil: "profesional", creado: F.serverTimestamp() });
+      }
+      const volver = new URLSearchParams(location.search).get("volver");
+      location.href = volver === "planes" ? "planes.html" : volver === "planos" ? "planos.html"
+        : volver === "admin" ? "admin.html" : (destino || "cuenta.html");
+    } catch (err) {
+      avisar(form, mensajeError(err), "error");
+      ocupado(form, false);
+    }
+  }
+  const bIng = $("#googleIngresar"), fIngG = $("#formIngresar");
+  if (bIng && fIngG) bIng.addEventListener("click", () => entrarConGoogle(fIngG));
+  const bIns = $("#googleInscripcion"), fInsG = $("#formInscripcion");
+  if (bIns && fInsG) bIns.addEventListener("click", () => entrarConGoogle(fInsG, "cuenta.html?nueva=1"));
 
   // ---------- Inicio de sesión ----------
   const fIng = $("#formIngresar");

@@ -978,6 +978,21 @@ PRONTO = """      <div class="vacio" data-cuenta="pronto" hidden>
         <p style="margin:0">Estamos preparando las cuentas de usuario. Si necesita una demostración de TRAMA, <a href="contacto.html?asunto=demostracion">escríbanos</a>.</p>
       </div>"""
 
+# WEB-048: entrar o inscribirse con Google, sin llenar el formulario largo. El boton es el mismo en
+# los dos sitios; lo que cambia es el texto de debajo. El logo va en linea para no pedir otro archivo.
+GOOGLE_BOTON = """      <div class="o-bien"><span>o</span></div>
+      <button class="boton boton--google" id="%(id)s" type="button">
+        <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true" focusable="false">
+          <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.71-1.57 2.68-3.88 2.68-6.62z"/>
+          <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.81.54-1.84.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18z"/>
+          <path fill="#FBBC05" d="M3.97 10.72a5.4 5.4 0 0 1 0-3.44V4.95H.96a9 9 0 0 0 0 8.1l3.01-2.33z"/>
+          <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.46.89 11.43 0 9 0A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58z"/>
+        </svg>
+        <span>Continuar con Google</span>
+      </button>
+      <p class="formulario__nota o-bien-nota">%(nota)s</p>
+"""
+
 def p_inscripcion():
     cuerpo = encabezado("Inscripción", "Cuenta GEOMAGNI", "Inscríbase y pruebe TRAMA",
                         "Cree su cuenta y active una licencia de prueba de 7 días. Si es estudiante, obtenga una licencia estudiantil por la duración de su carrera.")
@@ -1035,11 +1050,15 @@ def p_inscripcion():
         <button class="boton boton--naranja" type="submit">Crear cuenta</button>
         <p class="formulario__nota" role="status">Al crear la cuenta le enviaremos un correo para confirmar su dirección.</p>
       </form>
+%(google_ins)s
       <div class="vacio" data-cuenta="dentro" hidden><h3>Ya inició sesión</h3><p style="margin:0"><a href="cuenta.html">Ir a mi cuenta</a></p></div>
       </div>
     </div>
   </section>
-""" % {"pronto": PRONTO, "casilla": FORM_CASILLA % {"id": "i-autorizo"}, "terminos": FORM_TERMINOS}
+""" % {"pronto": PRONTO, "casilla": FORM_CASILLA % {"id": "i-autorizo"}, "terminos": FORM_TERMINOS,
+       "google_ins": GOOGLE_BOTON % {"id": "googleInscripcion",
+         "nota": "Con Google su cuenta queda creada al instante y ya confirmada. Entra como profesional: "
+                 "si quiere la licencia de estudiante, use el formulario de arriba con su correo institucional."}}
     documento("inscripcion.html", "Inscripción · GEOMAGNI TECNOLOGÍAS",
               "Cree su cuenta GEOMAGNI y active una licencia de prueba de TRAMA por 7 días o una licencia estudiantil.", cuerpo, MODULO_CUENTA)
 
@@ -1056,10 +1075,13 @@ def p_ingresar():
         <button class="boton-texto" id="olvideClave" type="button">Olvidé mi contraseña</button>
         <p class="formulario__nota" role="status">¿No tiene cuenta? <a href="inscripcion.html">Inscríbase gratis</a>.</p>
       </form>
+%(google_ing)s
       <div class="vacio" data-cuenta="dentro" hidden><h3>Ya inició sesión</h3><p style="margin:0"><a href="cuenta.html">Ir a mi cuenta</a></p></div>
     </div>
   </section>
-""" % {"pronto": PRONTO}
+""" % {"pronto": PRONTO,
+       "google_ing": GOOGLE_BOTON % {"id": "googleIngresar",
+         "nota": "Si nunca ha entrado con Google, la primera vez se le crea la cuenta."}}
     documento("ingresar.html", "Ingresar · GEOMAGNI TECNOLOGÍAS", "Inicie sesión en su cuenta GEOMAGNI para ver su licencia de TRAMA.", cuerpo,
               '\n  <meta name="robots" content="noindex, follow">' + MODULO_CUENTA)
 

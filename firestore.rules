@@ -21,8 +21,10 @@ service cloud.firestore {
     // Perfil del usuario (se crea al inscribirse)
     match /usuarios/{uid} {
       allow read: if propio(uid) || admin();
+      // WEB-048: el correo se guarda siempre en minusculas, como en el resto del sitio (los proyectos
+      // comparan con .lower()). Google puede entregarlo con mayusculas, asi que se compara normalizado.
       allow create: if propio(uid)
-        && request.resource.data.correo == request.auth.token.email
+        && request.resource.data.correo == request.auth.token.email.lower()
         && request.resource.data.creado == request.time
         && texto(request.resource.data.nombre, 120) && request.resource.data.nombre.size() > 1
         && texto(request.resource.data.empresa, 120) && texto(request.resource.data.cargo, 120)
@@ -175,6 +177,14 @@ service cloud.firestore {
       // y los permisos digan lo mismo. Vacio = el proyecto todavia no tiene coordinador.
       // Un «coordinador» suelto en el mapa de otro miembro es solo una etiqueta heredada: no da permisos,
       // porque quien manda es este campo.
+      // WEB-054: quien recibe los avisos del proyecto. Es un mapa correo -> si o no. Lo reparte quien
+      // reparte el acceso, pero cada cual puede apagar el suyo sin tocar el de nadie (ver el update).
+      // Ausente significa que el interesado si recibe: asi los proyectos de antes no cambian de conducta.
+      function avisosValidos(d) {
+        return d.get('avisos', {}) is map && d.get('avisos', {}).size() <= 50
+          && d.get('avisos', {}).keys().hasOnly(d.correos)
+          && d.get('avisos', {}).values().hasOnly([true, false]);
+      }
       function coordinadorValido(d) {
         return d.get('coordinador', '') is string && d.get('coordinador', '').size() <= 120
           && (d.get('coordinador', '') == ''
@@ -202,7 +212,7 @@ service cloud.firestore {
       allow create: if correoVerificado() && pagoVigente()
         && request.resource.data.keys().hasOnly(['nombre', 'descripcion', 'propietario', 'propietarioCorreo',
                                                   'admins', 'editores', 'lectores', 'correos', 'creado', 'actualizado',
-                                                  'roles', 'disciplinas', 'coordinador', 'cargos', 'versionRoles'])
+                                                  'roles', 'disciplinas', 'coordinador', 'cargos', 'versionRoles', 'avisos'])
         && texto(request.resource.data.nombre, 120) && request.resource.data.nombre.size() > 1
         && texto(request.resource.data.descripcion, 500)
         && request.resource.data.propietario == request.auth.uid
@@ -212,6 +222,7 @@ service cloud.firestore {
         && request.resource.data.get('versionRoles', 2) == 2
         && rolesValidos(request.resource.data)
         && coordinadorValido(request.resource.data) && cargosValidos(request.resource.data)
+        && avisosValidos(request.resource.data)
         && request.resource.data.creado == request.time && request.resource.data.actualizado == request.time;
       // WEB-051: quien da acceso a quien.
       //   - El administrador hace de todo, incluido nombrar al coordinador del proyecto.
@@ -226,17 +237,25 @@ service cloud.firestore {
         && rolesValidos(request.resource.data)
         && coordinadorValido(request.resource.data)
         && cargosValidos(request.resource.data)
+        && avisosValidos(request.resource.data)
         && versionRoles(request.resource.data) >= versionRoles(resource.data)
         && request.resource.data.actualizado == request.time
         && (
              (yo() in resource.data.admins
                && request.resource.data.diff(resource.data).affectedKeys()
                     .hasOnly(['nombre', 'descripcion', 'admins', 'editores', 'lectores', 'correos', 'actualizado',
-                              'roles', 'disciplinas', 'coordinador', 'cargos', 'versionRoles']))
+                              'roles', 'disciplinas', 'coordinador', 'cargos', 'versionRoles', 'avisos']))
              ||
              (esCoordinador(resource.data)
                && request.resource.data.diff(resource.data).affectedKeys()
-                    .hasOnly(['editores', 'lectores', 'correos', 'actualizado', 'roles', 'disciplinas', 'cargos']))
+                    .hasOnly(['editores', 'lectores', 'correos', 'actualizado', 'roles', 'disciplinas', 'cargos', 'avisos']))
+             ||
+             // WEB-054: cualquier miembro puede dejar de recibir los avisos, o volver a recibirlos, sin
+             // pedirle permiso a nadie. Solo puede tocar SU casilla: el mapa no cambia para los demas.
+             (yo() in resource.data.correos
+               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['avisos', 'actualizado'])
+               && request.resource.data.get('avisos', {}).diff(resource.data.get('avisos', {}))
+                    .affectedKeys().hasOnly([yo()]))
            );
       allow delete: if correoVerificado() && resource.data.propietario == request.auth.uid;
 
@@ -253,6 +272,59 @@ service cloud.firestore {
         return d.get('origen', 'web') in ['web', 'trama']
           && (!('programa' in d) || (d.origen == 'trama' && texto(d.programa, 40)));
       }
+      // WEB-049: carpetas de documentos del proyecto. Son las que deciden QUE VE cada interesado
+      // dentro de un proyecto: los informes diarios y semanales son documentos de su carpeta, y quien
+      // no esta en la carpeta no la ve ni ve lo que hay dentro, aunque sea miembro del proyecto.
+      // Dos listas por carpeta: «escritores» suben y miran, «lectores» solo miran. «correos» es la
+      // suma de las dos y existe para poder filtrar la consulta, igual que en el proyecto.
+      // Las crea y las reparte quien reparte el acceso del proyecto: administrador o coordinador.
+      function reparteAcceso() {
+        return correoVerificado()
+          && (yo() in elProyecto().admins || elProyecto().get('coordinador', '') == yo());
+      }
+      match /carpetas/{fid} {
+        function laCarpeta() {
+          return get(/databases/$(base)/documents/proyectos/$(pid)/carpetas/$(fid)).data;
+        }
+        function carpetaValida(d) {
+          return d.keys().hasOnly(['nombre', 'descripcion', 'escritores', 'lectores', 'correos',
+                                    'creadoPor', 'creado', 'actualizado'])
+            && texto(d.nombre, 120) && d.nombre.size() > 1
+            && texto(d.descripcion, 300)
+            && listaCorreos(d.escritores) && listaCorreos(d.lectores) && listaCorreos(d.correos)
+            && d.correos == d.escritores.concat(d.lectores)
+            && d.correos.toSet().size() == d.correos.size()
+            && elProyecto().correos.hasAll(d.correos);
+        }
+        allow read: if reparteAcceso() || (miembro() && yo() in resource.data.correos);
+        allow create: if reparteAcceso() && carpetaValida(request.resource.data)
+          && request.resource.data.creadoPor == yo()
+          && request.resource.data.creado == request.time
+          && request.resource.data.actualizado == request.time;
+        allow update: if reparteAcceso() && carpetaValida(request.resource.data)
+          && request.resource.data.creado == resource.data.creado
+          && request.resource.data.creadoPor == resource.data.creadoPor
+          && request.resource.data.actualizado == request.time;
+        allow delete: if reparteAcceso();
+
+        // Los documentos de la carpeta: los informes y cualquier otro archivo que se comparta alli.
+        match /documentos/{did} {
+          allow read: if reparteAcceso() || (miembro() && yo() in laCarpeta().correos);
+          allow create: if (reparteAcceso() || (miembro() && yo() in laCarpeta().escritores))
+            && request.resource.data.keys().hasOnly(['nombre', 'archivo', 'tipo', 'tamano', 'subidoPor', 'creado'])
+            && texto(request.resource.data.nombre, 160) && request.resource.data.nombre.size() > 0
+            && texto(request.resource.data.archivo, 300) && request.resource.data.archivo.size() > 0
+            && request.resource.data.tipo in ['informe_diario', 'informe_semanal', 'plano', 'foto', 'otro']
+            && request.resource.data.tamano is int
+            && request.resource.data.tamano > 0 && request.resource.data.tamano <= 100 * 1024 * 1024
+            && request.resource.data.subidoPor == yo()
+            && request.resource.data.creado == request.time;
+          allow update: if false;
+          // Lo borra quien reparte, o quien lo subio: nadie retira el documento de otro.
+          allow delete: if reparteAcceso() || (miembro() && resource.data.subidoPor == yo());
+        }
+      }
+
       match /conjuntos/{cid} {
         allow read: if miembro();
         allow create: if sube()

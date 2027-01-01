@@ -419,6 +419,43 @@
 
 /* ---------------------------------------------------------------- Planos: versiones y comparación (WEB-039) */
 .planos-filtros { grid-template-columns: 1fr 1fr; }
+/* WEB-054: registro de interesados, avisos y avance de un vistazo. */
+.planos-avance { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 4px; }
+.planos-avance__dato { display: inline-flex; align-items: baseline; gap: 6px; padding: 8px 14px; border-radius: 999px; background: #F7F4FB; }
+.planos-avance__dato strong { font-size: 1.1rem; color: var(--morado); }
+.planos-avance__dato span { color: var(--gris-600); font-size: .9rem; }
+.planos-aviso { display: inline-flex; align-items: center; gap: 6px; font-size: .9rem; color: var(--gris-600); }
+.planos-aviso input { margin: 0; }
+.planos-registro { margin-top: 4px; }
+
+/* WEB-049: carpetas de documentos del proyecto. */
+.planos-carpeta { border: 1px solid var(--gris-200); border-radius: 12px; padding: 16px 18px; margin-bottom: 12px; background: rgba(255,255,255,.7); }
+.planos-carpeta__cabeza { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.planos-carpeta h4 { margin: 0 0 4px; font-size: 1.05rem; }
+.planos-carpeta .planos-meta { margin: 2px 0; }
+.planos-carpeta__docs { margin-top: 12px; }
+.planos-docs { list-style: none; margin: 0; padding: 0; }
+.planos-docs li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--gris-200); }
+.planos-docs li .planos-meta { margin: 0; }
+.planos-doc-tipo { flex: none; font-size: .72rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #F1ECF9; color: var(--morado); }
+.planos-doc-abrir { text-align: left; }
+.planos-carpeta-form, .planos-doc-form { margin: 14px 0; background: #FAF8FD; border: 1px solid var(--gris-200); }
+.planos-carpeta-form h4 { margin: 0 0 12px; }
+.planos-carpeta-form__pie { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 12px; }
+.planos-carpeta-form__pie .boton { margin: 0; }
+@media (max-width: 620px) {
+  .planos-carpeta__cabeza { flex-direction: column; }
+  .planos-carpeta__cabeza .boton { width: 100%; }
+}
+
+/* WEB-048: entrar con Google. El boton imita el oficial: blanco, borde gris y el logo a la izquierda. */
+.o-bien { display: flex; align-items: center; gap: 12px; margin: 18px 0 14px; color: var(--gris-600); font-size: .9rem; }
+.o-bien::before, .o-bien::after { content: ""; flex: 1; height: 1px; background: var(--gris-200); }
+.boton--google { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; background: #FFFFFF; color: #3C4043; border: 1px solid #DADCE0; font-weight: 600; }
+.boton--google:hover { background: #F8F9FA; border-color: #C6C9CE; }
+.boton--google:focus-visible { outline: 2px solid var(--morado); outline-offset: 2px; }
+.boton--google svg { flex: none; }
+.o-bien-nota { margin-top: 10px; }
 .planos-modelo { background: #F7F4FB; border-left: 4px solid var(--morado); padding: 10px 14px; border-radius: 0 10px 10px 0; margin: 10px 0; }
 .planos-modelo .boton-texto { font-weight: 600; }
 .planos-version { display: inline-block; margin-left: 6px; font-size: .72rem; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: #E6F0FC; color: #1E5FB8; vertical-align: middle; }
