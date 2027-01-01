@@ -86,6 +86,34 @@ const tipoDoc = (file) => {
 };
 const carpetasPorProyecto = new Map();   // pid -> [carpetas]
 const docsPorCarpeta = new Map();        // pid/fid -> [documentos]
+const vivosPorCarpeta = new Map();       // pid/fid -> [informes vivos de Power BI] (WEB-050)
+// WEB-050: informe vivo de Power BI por «inserción segura». Se guarda solo el enlace; cada visitante
+// inicia sesión con su propia cuenta de Power BI dentro del marco y ve el informe con su licencia.
+// Acepta el enlace de «Insertar informe › Sitio web o portal» o el de la barra de direcciones del
+// informe abierto en Power BI, y devuelve siempre la forma reportEmbed. Cualquier otra cosa: null.
+function enlaceInsercion(texto) {
+  let u;
+  try { u = new URL(String(texto || "").trim()); } catch (e) { return null; }
+  if (u.protocol !== "https:" || u.hostname !== "app.powerbi.com") return null;
+  const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const q = new URLSearchParams();
+  if (u.pathname === "/reportEmbed") {
+    const rid = u.searchParams.get("reportId");
+    if (!rid || !guid.test(rid)) return null;
+    q.set("reportId", rid);
+    const g = u.searchParams.get("groupId");
+    if (g && guid.test(g)) q.set("groupId", g);
+  } else {
+    const m = u.pathname.match(/^\/groups\/([^/]+)\/reports\/([^/]+)/);
+    if (!m || !guid.test(m[2])) return null;
+    q.set("reportId", m[2]);
+    if (guid.test(m[1])) q.set("groupId", m[1]);   // «me» es el área personal: sin groupId
+  }
+  const ctid = u.searchParams.get("ctid");
+  if (ctid && guid.test(ctid)) q.set("ctid", ctid);
+  q.set("autoAuth", "true");
+  return "https://app.powerbi.com/reportEmbed?" + q.toString();
+}
 // WEB-054: el registro de interesados del PMI. Quien recibe los avisos del proyecto se guarda en el
 // mapa «avisos»; sin casilla se entiende que si los recibe, para que los proyectos de antes no cambien
 // de conducta. El envio de esos avisos por correo no esta hecho: exige facturacion activa.
@@ -698,6 +726,17 @@ function pintarCarpetas(pid) {
         </div>
         ${puedoSubir ? '<button class="boton boton--contorno-oscuro planos-doc-subir" type="button">Subir documento</button>' : ""}
       </div>
+      ${(() => {
+        const vivos = vivosPorCarpeta.get(pid + "/" + c.id) || [];
+        if (!vivos.length && !reparte) return "";
+        return `<div class="planos-vivos">${vivos.length ? `<ul class="planos-docs">${vivos.map((v) => `
+          <li data-vivo="${esc(v.id)}">
+            <span class="planos-doc-tipo">Power BI en vivo</span>
+            <button class="boton-texto planos-vivo-abrir" type="button">${esc(v.nombre)}</button>
+            ${reparte ? '<button class="boton-texto planos-vivo-quitar" type="button">Quitar</button>' : ""}
+          </li>`).join("")}</ul>` : ""}
+          ${reparte ? '<button class="boton-texto planos-vivo-nuevo" type="button">Agregar informe en vivo de Power BI</button>' : ""}</div>`;
+      })()}
       <div class="planos-carpeta__docs">${docs === undefined
         ? '<p class="planos-vacio">Cargando…</p>'
         : docs.length === 0
@@ -712,8 +751,21 @@ function pintarCarpetas(pid) {
               </li>`).join("")}</ul>`}</div>
     </article>`;
   }).join("");
-  lista.forEach((c) => { if (!docsPorCarpeta.has(pid + "/" + c.id)) cargarDocumentos(pid, c.id); });
+  lista.forEach((c) => {
+    if (!docsPorCarpeta.has(pid + "/" + c.id)) cargarDocumentos(pid, c.id);
+    if (!vivosPorCarpeta.has(pid + "/" + c.id)) cargarVivos(pid, c.id);
+  });
   pintarAvance(pid);
+}
+
+async function cargarVivos(pid, fid) {
+  vivosPorCarpeta.set(pid + "/" + fid, []);   // marca de «ya pedido», para no repetir la consulta
+  try {
+    const r = await S.F.getDocs(S.F.collection(S.db, "proyectos", pid, "carpetas", fid, "informesVivos"));
+    vivosPorCarpeta.set(pid + "/" + fid, r.docs.map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "", "es")));
+  } catch (err) { return; }
+  if (pid === actual && vivosPorCarpeta.get(pid + "/" + fid).length) pintarCarpetas(pid);
 }
 
 async function cargarDocumentos(pid, fid) {
@@ -1060,6 +1112,84 @@ function enlazar() {
     b.disabled = false;
   });
 
+  // WEB-050: informes vivos de Power BI. Agregar (quien reparte), abrir en un marco y quitar.
+  det.addEventListener("click", (e) => {
+    const b = e.target.closest(".planos-vivo-nuevo");
+    if (!b) return;
+    const art = b.closest(".planos-carpeta");
+    const viejo = $(".planos-vivo-form");
+    if (viejo) viejo.remove();
+    b.insertAdjacentHTML("afterend", `
+      <form class="formulario planos-vivo-form" novalidate>
+        <div class="planos-fila">
+          <div class="campo"><label for="vivoNombre">Nombre</label>
+            <input id="vivoNombre" name="nombre" type="text" maxlength="120" required placeholder="Avance semanal de obra"></div>
+          <div class="campo"><label for="vivoEnlace">Enlace del informe en Power BI</label>
+            <input id="vivoEnlace" name="enlace" type="url" maxlength="600" required placeholder="https://app.powerbi.com/…"></div>
+        </div>
+        <p class="planos-meta">Péguelo desde Power BI: el informe abierto en el navegador, o Archivo › Insertar informe ›
+          Sitio web o portal. Quien esté en esta carpeta lo verá aquí al iniciar sesión con su cuenta de Power BI,
+          si su dueño se lo compartió en Power BI.</p>
+        <div class="planos-carpeta-form__pie">
+          <button class="boton boton--morado" type="submit">Agregar</button>
+          <button class="boton-texto planos-vivo-cancelar" type="button">Cancelar</button>
+          <span class="planos-meta planos-vivo-estado" role="status"></span>
+        </div>
+      </form>`);
+    $("#vivoNombre", art).focus();
+  });
+  det.addEventListener("click", (e) => {
+    if (!e.target.closest(".planos-vivo-cancelar")) return;
+    const f = e.target.closest(".planos-vivo-form");
+    if (f) f.remove();
+  });
+  det.addEventListener("submit", async (e) => {
+    const form = e.target.closest(".planos-vivo-form");
+    if (!form) return;
+    e.preventDefault();
+    const fid = form.closest(".planos-carpeta").dataset.carpeta;
+    const nota = $(".planos-vivo-estado", form);
+    const nombre = form.nombre.value.trim().slice(0, 120);
+    const enlace = enlaceInsercion(form.enlace.value);
+    if (nombre.length < 2) { nota.textContent = "Escriba el nombre del informe."; return; }
+    if (!enlace) { nota.textContent = "Ese no es un enlace de un informe de Power BI (app.powerbi.com)."; return; }
+    const boton = $("button[type=submit]", form);
+    boton.disabled = true;
+    try {
+      await S.F.addDoc(S.F.collection(S.db, "proyectos", actual, "carpetas", fid, "informesVivos"),
+        { nombre, enlace, creadoPor: yo(), creado: S.F.serverTimestamp() });
+      form.remove();
+      await cargarVivos(actual, fid);
+      pintarCarpetas(actual);
+    } catch (err) { nota.textContent = errorTexto(err); boton.disabled = false; }
+  });
+  det.addEventListener("click", async (e) => {
+    const b = e.target.closest(".planos-vivo-abrir, .planos-vivo-quitar");
+    if (!b) return;
+    const li = b.closest("li");
+    const fid = b.closest(".planos-carpeta").dataset.carpeta;
+    const v = (vivosPorCarpeta.get(actual + "/" + fid) || []).find((x) => x.id === li.dataset.vivo);
+    if (!v) return;
+    if (b.classList.contains("planos-vivo-quitar")) {
+      if (!confirm(`¿Quitar «${v.nombre}» de la carpeta? El informe sigue en Power BI.`)) return;
+      b.disabled = true;
+      try {
+        await S.F.deleteDoc(S.F.doc(S.db, "proyectos", actual, "carpetas", fid, "informesVivos", v.id));
+        await cargarVivos(actual, fid);
+        pintarCarpetas(actual);
+      } catch (err) { estado(errorTexto(err), "error"); b.disabled = false; }
+      return;
+    }
+    const abierto = li.querySelector(".pbi-vivo");
+    if (abierto) { abierto.remove(); return; }
+    const src = enlaceInsercion(v.enlace);
+    if (!src) { estado("El enlace guardado no es válido.", "error"); return; }
+    li.insertAdjacentHTML("beforeend", `<div class="pbi-vivo">
+      <p class="planos-meta">Inicie sesión con su cuenta de Power BI (de trabajo o de estudiante). Verá el informe si su
+        dueño se lo compartió en Power BI y si su cuenta tiene licencia para verlo.</p>
+      <iframe title="${esc(v.nombre)}" src="${esc(src)}" allowfullscreen loading="lazy"></iframe></div>`);
+  });
+
   // WEB-050: ver qué trae un informe de Power BI sin salir de la página. Se descarga con el mismo
   // permiso que abrirlo (storage.rules) y se lee en el navegador con powerbi-lector.js.
   det.addEventListener("click", async (e) => {
@@ -1224,7 +1354,7 @@ async function arrancar() {
   if (!enlazado) { enlazado = true; enlazar(); }
   // Si entra otra cuenta sin recargar la página, no se le muestra nada de lo que cargó la anterior.
   if (correoCargado && correoCargado !== yo()) {
-    [hojasPorProyecto, seriesPorProyecto, incidenciasPorProyecto, carpetasPorProyecto, docsPorCarpeta,
+    [hojasPorProyecto, seriesPorProyecto, incidenciasPorProyecto, carpetasPorProyecto, docsPorCarpeta, vivosPorCarpeta,
      filtrosHojas, filtrosInc].forEach((m) => m.clear());
     actual = null;
     hojaEditando = null;
