@@ -22,6 +22,12 @@ const HERRAMIENTAS = {
   montecarlo: "Tres puntos y Monte Carlo",
   riesgos: "Probabilidad e impacto",
   arbol: "Árbol de decisión",
+  evm: "Valor ganado",
+  cpm: "Ruta crítica",
+  poderinteres: "Poder e interés",
+  raci: "Matriz RACI",
+  ishikawa: "Causa y efecto",
+  burnup: "Avance acumulado",
   registro: "Registro de decisiones"
 };
 const FASES = { inicio: "Inicio", planeacion: "Planeación", diseno: "Diseño", ejecucion: "Ejecución",
@@ -32,6 +38,12 @@ const PARA_QUE = {
   montecarlo: "Saber qué tan probable es cumplir un plazo o un presupuesto cuando cada partida tiene un valor optimista, uno más probable y uno pesimista. Las partidas se suman una tras otra; el cronograma con actividades en paralelo lo calcula el programa que lo tiene, como TRAMA, y publica aquí su resultado.",
   riesgos: "Priorizar los riesgos por qué tan probables son y cuánto afectarían, de 1 a 5.",
   arbol: "Comparar alternativas cuando el resultado depende de eventos con probabilidad: gana la de mayor valor monetario esperado.",
+  evm: "Saber si el proyecto va bien de costo y de plazo comparando lo planeado, lo hecho y lo gastado (valor ganado del PMI), y pronosticar cuánto costará al terminar.",
+  cpm: "Calcular la ruta crítica: las actividades que, si se atrasan, atrasan todo el proyecto, y la holgura de las demás.",
+  poderinteres: "Ubicar a cada interesado según su poder y su interés, para saber a quién gestionar de cerca, mantener satisfecho, informado o solo monitorear.",
+  raci: "Dejar claro quién ejecuta (R), quién rinde cuentas (A), a quién se consulta (C) y a quién se informa (I). Cada actividad debe tener un solo A.",
+  ishikawa: "Buscar las causas de un problema por categorías (espina de pescado, 6M) antes de decidir qué corregir. Se complementa con el Pareto.",
+  burnup: "Ver el avance acumulado frente al alcance, cómo cambió el alcance y cuántos cortes faltan al ritmo actual, como en el tablero de la web.",
   registro: "Todas las decisiones del proyecto, con la fase, el análisis que las sustenta, quién decidió y cuándo. Queda como constancia de lo que llevó a ejecutar el proyecto así."
 };
 
@@ -116,6 +128,34 @@ function formulario(h, ctx) {
   if (h === "riesgos") return `
     <div class="campo"><label for="decRiesgos">Una línea por riesgo: riesgo; probabilidad 1 a 5; impacto 1 a 5</label>
       <textarea id="decRiesgos" name="riesgos" rows="6" placeholder="Lluvias en la excavación; 4; 4&#10;Demora del permiso; 2; 5&#10;Ruido a vecinos; 3; 2"></textarea></div>`;
+  if (h === "evm") return `
+    <div class="planos-fila">
+      <div class="campo"><label for="decBac">Presupuesto total (BAC)</label><input id="decBac" name="bac" type="text" inputmode="decimal"></div>
+      <div class="campo"><label for="decPv">Valor planeado a la fecha (PV)</label><input id="decPv" name="pv" type="text" inputmode="decimal"></div>
+      <div class="campo"><label for="decEv">Valor ganado (EV)</label><input id="decEv" name="ev" type="text" inputmode="decimal"></div>
+      <div class="campo"><label for="decAc">Costo real (AC)</label><input id="decAc" name="ac" type="text" inputmode="decimal"></div>
+    </div>
+    <p class="planos-meta">El valor ganado es lo hecho valorado a precio del presupuesto. Cuando un producto como TRAMA publique estos valores, se llenarán solos.</p>`;
+  if (h === "cpm") return `
+    <div class="campo"><label for="decActividades">Una línea por actividad: actividad; duración; predecesoras separadas por comas</label>
+      <textarea id="decActividades" name="actividades" rows="7" placeholder="Replanteo; 2&#10;Excavación; 5; Replanteo&#10;Cimentación; 8; Excavación&#10;Redes; 4; Excavación&#10;Estructura; 20; Cimentación, Redes"></textarea></div>`;
+  if (h === "poderinteres") {
+    const miembros = (ctx.miembros && ctx.miembros()) || [];
+    return `
+    <div class="campo"><label for="decInteresados">Una línea por interesado: nombre; poder 1 a 5; interés 1 a 5</label>
+      <textarea id="decInteresados" name="interesados" rows="7">${esc(miembros.map((m) => `${m}; 3; 3`).join("\n"))}</textarea></div>
+    <p class="planos-meta">Empieza con los miembros del proyecto; agregue también a quienes no tienen cuenta (vecinos, autoridades, proveedores).</p>`;
+  }
+  if (h === "raci") return `
+    <div class="campo"><label for="decRaci">Primera línea: actividad; persona; persona… Las demás: actividad; R, A, C, I o vacío por persona</label>
+      <textarea id="decRaci" name="raci" rows="7" placeholder="Actividad; Director; Residente; Interventor&#10;Aprobar planos; A; R; C&#10;Compras; A; R; I"></textarea></div>`;
+  if (h === "ishikawa") return `
+    <div class="campo"><label for="decEfecto">Efecto o problema</label><input id="decEfecto" name="efecto" type="text" maxlength="150" placeholder="Fisuras en la losa del piso 3"></div>
+    <div class="campo"><label for="decCausas">Una línea por causa: categoría; causa (categorías sugeridas: ${esc(D.CATEGORIAS_6M.join(", "))})</label>
+      <textarea id="decCausas" name="causas" rows="7" placeholder="Materiales; Concreto de baja resistencia&#10;Métodos; Curado insuficiente&#10;Mano de obra; Vibrado deficiente"></textarea></div>`;
+  if (h === "burnup") return `
+    <div class="campo"><label for="decCortes">Una línea por corte: fecha o sprint; hecho acumulado; alcance total</label>
+      <textarea id="decCortes" name="cortes" rows="6" placeholder="Semana 1; 10; 100&#10;Semana 2; 25; 100&#10;Semana 3; 40; 120"></textarea></div>`;
   return `
     <div class="campo"><label for="decArbol">Una alternativa por línea con su costo (negativo si es gasto); debajo, con sangría, sus resultados: nombre; probabilidad; valor</label>
       <textarea id="decArbol" name="arbol" rows="8" placeholder="Reforzar la estructura; -100&#10;  Pasa la prueba; 0,6; 300&#10;  No pasa; 0,4; -50&#10;Demoler y construir; -250&#10;  Sin sorpresas; 0,9; 420&#10;  Hallazgos en el suelo; 0,1; 150"></textarea></div>`;
@@ -249,6 +289,33 @@ function calcular(h, form, ctx) {
     const riesgos = D.leerTabla(form.riesgos.value, ["probabilidad", "impacto"]);
     return { datos: { riesgos }, resultado: D.matrizPI(riesgos) };
   }
+  if (h === "evm") {
+    const datos = { bac: D.numero(form.bac.value), pv: D.numero(form.pv.value), ev: D.numero(form.ev.value), ac: D.numero(form.ac.value) };
+    return { datos, resultado: D.valorGanado(datos) };
+  }
+  if (h === "cpm") {
+    const actividades = D.leerActividades(form.actividades.value);
+    return { datos: { actividades }, resultado: D.rutaCritica(actividades) };
+  }
+  if (h === "poderinteres") {
+    const interesados = D.leerTabla(form.interesados.value, ["poder", "interes"]);
+    return { datos: { interesados }, resultado: D.poderInteres(interesados) };
+  }
+  if (h === "raci") {
+    const filas = D.leerRaci(form.raci.value);
+    return { datos: { filas }, resultado: D.raci(filas) };
+  }
+  if (h === "ishikawa") {
+    const causas = lineas(form.causas.value).map((l) => {
+      const i = l.indexOf(";");
+      return i < 0 ? { categoria: "Otras", causa: l } : { categoria: l.slice(0, i).trim(), causa: l.slice(i + 1).trim() };
+    });
+    return { datos: { efecto: form.efecto.value.trim(), causas }, resultado: D.causaEfecto(form.efecto.value, causas) };
+  }
+  if (h === "burnup") {
+    const cortes = D.leerTabla(form.cortes.value, ["hecho", "alcance"]).map((c) => ({ fecha: c.nombre, hecho: c.hecho, alcance: c.alcance }));
+    return { datos: { cortes }, resultado: D.avanceAcumulado(cortes) };
+  }
   const texto = form.arbol.value;
   return { datos: { texto }, resultado: D.arbolDecision(D.leerArbol(texto)) };
 }
@@ -311,7 +378,8 @@ function mostrar(h, datos, r) {
     <p>${mc.probabilidadMeta !== undefined ? `<strong>Probabilidad de cumplir la meta de ${num(mc.meta)} ${u}: ${pct(mc.probabilidadMeta)}.</strong> ` : ""}
       Con 80 % de confianza el total no pasa de <strong>${num(mc.p80)} ${u}</strong>.</p>
     <p class="planos-meta">La suma de los valores más probables (${num(mc.sumaProbable)} ${u}) solo se cumple en el ${pct(mc.probabilidadDelMasProbable)} de los casos.
-      Media ${num(mc.media)} · P10 ${num(mc.p10)} · P50 ${num(mc.p50)} · P90 ${num(mc.p90)} · ${mc.iteraciones} iteraciones.</p>
+      Media ${num(mc.media)} · P10 ${num(mc.p10)} · P50 ${num(mc.p50)} · P90 ${num(mc.p90)} · ${mc.iteraciones} iteraciones.
+      Reserva para contingencias al 80 %: <strong>${num(mc.reservaP80)} ${u}</strong>.</p>
     ${histogramaSvg(mc, mc.meta)}
     <h4 class="planos-subtitulo">Qué partida pesa más (tornado)</h4>
     ${tornadoSvg(r.tornado)}
@@ -329,6 +397,55 @@ function mostrar(h, datos, r) {
     <p class="planos-meta">Filas: probabilidad, de 5 arriba a 1 abajo. Columnas: impacto, de 1 a 5.</p>
     <div class="tabla-envoltura"><table class="tabla"><thead><tr><th>Riesgo</th><th>P</th><th>I</th><th>P × I</th><th>Nivel</th></tr></thead><tbody>
       ${r.riesgos.map((x) => `<tr><td>${esc(x.nombre)}</td><td>${x.probabilidad}</td><td>${x.impacto}</td><td>${x.puntaje}</td><td>${x.nivel}</td></tr>`).join("")}</tbody></table></div>`;
+  if (h === "evm") {
+    const f = (x, d = 2) => (x === null ? "—" : num(x, d));
+    return `
+    <p><strong>${esc(r.lectura)}</strong></p>
+    <div class="tabla-envoltura"><table class="tabla"><tbody>
+      <tr><td>Variación de costo (CV = EV − AC)</td><td>${f(r.cv)}</td></tr>
+      <tr><td>Variación de plazo (SV = EV − PV)</td><td>${f(r.sv)}</td></tr>
+      <tr><td>Índice de costo (CPI = EV / AC)</td><td>${f(r.cpi, 3)}</td></tr>
+      <tr><td>Índice de plazo (SPI = EV / PV)</td><td>${f(r.spi, 3)}</td></tr>
+      <tr><td>Costo estimado al terminar (EAC = BAC / CPI)</td><td>${f(r.eac)}</td></tr>
+      <tr><td>Falta por gastar (ETC = EAC − AC)</td><td>${f(r.etc)}</td></tr>
+      <tr><td>Desviación al terminar (VAC = BAC − EAC)</td><td>${f(r.vac)}</td></tr>
+      <tr><td>Eficiencia necesaria para cumplir (TCPI)</td><td>${f(r.tcpi, 3)}</td></tr>
+      <tr><td>Avance / gastado del presupuesto</td><td>${pct(r.avance)} / ${pct(r.gastado)}</td></tr>
+    </tbody></table></div>`;
+  }
+  if (h === "cpm") return `
+    <p><strong>Duración total: ${num(r.duracion)}.</strong> Ruta crítica: ${esc(r.ruta.join(" → "))}.</p>
+    <div class="tabla-envoltura"><table class="tabla"><thead><tr><th>Actividad</th><th>Duración</th><th>Inicio temprano</th><th>Fin temprano</th><th>Inicio tardío</th><th>Fin tardío</th><th>Holgura</th></tr></thead><tbody>
+      ${r.actividades.map((a) => `<tr${a.critica ? ' class="decision-vital"' : ""}><td>${esc(a.nombre)}</td><td>${num(a.duracion)}</td><td>${num(a.it)}</td><td>${num(a.ft)}</td><td>${num(a.itt)}</td><td>${num(a.ftt)}</td><td>${num(a.holgura)}</td></tr>`).join("")}</tbody></table></div>`;
+  if (h === "poderinteres") return `
+    <div class="decision-cuadrantes">
+      ${[["satisfecho", "Poder alto, interés bajo"], ["cerca", "Poder alto, interés alto"], ["monitorear", "Poder bajo, interés bajo"], ["informado", "Poder bajo, interés alto"]].map(([k, t]) => `
+        <div class="decision-cuadrante decision-cuadrante--${k}"><strong>${esc(D.CUADRANTES[k])}</strong><small>${t}</small>
+          <ul>${r.grupos[k].map((n) => `<li>${esc(n)}</li>`).join("") || "<li>—</li>"}</ul></div>`).join("")}
+    </div>`;
+  if (h === "raci") return `
+    <p><strong>${r.valida ? "La matriz cumple las reglas." : "Hay actividades por corregir."}</strong></p>
+    <ul>${r.actividades.filter((a) => a.problemas.length).map((a) => `<li>«${esc(a.actividad)}» ${esc(a.problemas.join(" y "))}.</li>`).join("")}</ul>
+    <div class="tabla-envoltura"><table class="tabla"><thead><tr><th>Persona</th><th>Actividades que ejecuta o de las que rinde cuentas</th></tr></thead><tbody>
+      ${Object.entries(r.carga).sort((a, b) => b[1] - a[1]).map(([p, n]) => `<tr><td>${esc(p)}</td><td>${n}</td></tr>`).join("")}</tbody></table></div>`;
+  if (h === "ishikawa") return `
+    <div class="decision-espina"><div class="decision-espina__efecto">${esc(r.efecto)}</div>
+      ${r.categorias.map((c) => `<div class="decision-espina__rama"><strong>${esc(c.categoria)}</strong><ul>${c.causas.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>`).join("")}
+    </div>
+    <p class="planos-meta">Para saber cuáles pesan más, cuente cuántas veces aparece cada causa y llévelas al Pareto.</p>`;
+  if (h === "burnup") {
+    const ancho = 560, alto = 160, n = r.cortes.length, max = Math.max(...r.cortes.map((c) => c.alcance));
+    const x = (i) => 30 + (i / Math.max(1, n - 1)) * (ancho - 40), y = (v) => alto - (v / max) * alto;
+    return `
+    <p><strong>Ritmo: ${num(r.ritmo)} por corte.</strong> ${r.cortesParaTerminar === null ? "Sin ritmo no se puede pronosticar el final." : `Al ritmo actual faltan unos ${r.cortesParaTerminar} cortes.`}
+      ${r.cambioAlcance ? ` El alcance cambió en ${num(r.cambioAlcance)}.` : ""}</p>
+    <svg class="decision-grafica" viewBox="0 0 ${ancho} ${alto + 20}" role="img" aria-label="Avance acumulado">
+      <polyline points="${r.cortes.map((c, i) => `${x(i)},${y(c.alcance)}`).join(" ")}" class="g-corte"/>
+      <polyline points="${r.cortes.map((c, i) => `${x(i)},${y(c.hecho)}`).join(" ")}" class="g-linea"/>
+      ${r.cortes.map((c, i) => `<text x="${x(i)}" y="${alto + 14}" text-anchor="middle" class="g-texto">${esc(c.fecha.slice(0, 10))}</text>`).join("")}
+    </svg>
+    <p class="planos-meta">Línea punteada: alcance. Línea continua: lo hecho.</p>`;
+  }
   return `
     <p><strong>Mejor valor esperado: ${esc(r.mejor)}</strong> (${num(r.vme)}).</p>
     <div class="tabla-envoltura"><table class="tabla"><thead><tr><th>Alternativa</th><th>Costo</th><th>Valor esperado</th></tr></thead><tbody>
@@ -347,6 +464,12 @@ function resumen(h, r) {
   if (h === "ahp") return { recomendada: r.ranking[0].alternativa, ranking: r.ranking, consistente: r.consistente };
   if (h === "pareto") return { vitales: r.vitales, total: r.total };
   if (h === "riesgos") return { cuenta: r.cuenta, primero: r.riesgos[0] ? r.riesgos[0].nombre : "" };
+  if (h === "evm") return { cpi: r.cpi, spi: r.spi, eac: r.eac, vac: r.vac };
+  if (h === "cpm") return { duracion: r.duracion, ruta: r.ruta };
+  if (h === "poderinteres") return { grupos: r.grupos };
+  if (h === "raci") return { valida: r.valida, carga: r.carga };
+  if (h === "ishikawa") return { efecto: r.efecto, categorias: r.categorias.map((c) => c.categoria) };
+  if (h === "burnup") return { ritmo: r.ritmo, cortesParaTerminar: r.cortesParaTerminar, cambioAlcance: r.cambioAlcance };
   return { mejor: r.mejor, vme: r.vme };
 }
 
@@ -355,6 +478,8 @@ function sugerida(h, r) {
   if (h === "arbol") return r.mejor;
   if (h === "pareto") return "Atacar primero: " + r.vitales.join(", ");
   if (h === "riesgos") return r.riesgos[0] ? "Tratar primero: " + r.riesgos[0].nombre : "";
+  if (h === "cpm") return "Vigilar la ruta crítica: " + r.ruta.join(", ");
+  if (h === "raci" && r.valida) return "Aprobar la matriz de responsabilidades";
   return "";
 }
 

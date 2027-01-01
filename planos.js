@@ -712,7 +712,7 @@ async function montarDecisiones(pid) {
     const m = await import("./decisiones-ui.js");
     if (pid !== actual) return;
     m.montar(caja, { S, pid, yo, puedeGuardar: puedeSubir(p), puedeBorrar: reparteAcceso(p),
-      incidencias: () => incidenciasPorProyecto.get(pid) || [] });
+      incidencias: () => incidenciasPorProyecto.get(pid) || [], miembros: () => (p.correos || []).slice() });
   } catch (err) { caja.innerHTML = '<p class="planos-vacio">No se pudieron cargar las herramientas de decisión.</p>'; }
 }
 

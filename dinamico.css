@@ -261,4 +261,15 @@
 .decision-celda--medio { background: #fde7b0; }
 .decision-celda--alto { background: #f6c1bd; }
 .decision-registro small { color: #666; }
+.decision-cuadrantes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-width: 640px; margin: 8px 0; }
+.decision-cuadrante { border-radius: 8px; padding: 8px 10px; background: #f4f1f8; }
+.decision-cuadrante small { display: block; color: #666; }
+.decision-cuadrante ul { margin: 6px 0 0; padding-left: 18px; }
+.decision-cuadrante--cerca { background: #f6c1bd; }
+.decision-cuadrante--satisfecho { background: #fde7b0; }
+.decision-cuadrante--informado { background: #dfe9fb; }
+.decision-espina { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; margin: 8px 0; }
+.decision-espina__efecto { grid-column: 1 / -1; background: var(--morado, #5b2a86); color: #fff; padding: 8px 12px; border-radius: 6px; font-weight: 600; }
+.decision-espina__rama { border-top: 3px solid var(--morado, #5b2a86); padding-top: 6px; }
+.decision-espina__rama ul { margin: 4px 0 0; padding-left: 18px; }
 

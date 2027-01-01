@@ -435,7 +435,8 @@ service cloud.firestore {
       match /decisiones/{did} {
         function decisionValida(d) {
           return d.keys().hasOnly(['herramienta', 'titulo', 'fase', 'decision', 'justificacion', 'datos', 'resultado', 'creadoPor', 'creado'])
-            && d.herramienta in ['ahp', 'pareto', 'montecarlo', 'riesgos', 'arbol', 'ninguna']
+            && d.herramienta in ['ahp', 'pareto', 'montecarlo', 'riesgos', 'arbol', 'evm', 'cpm', 'poderinteres',
+                                 'raci', 'ishikawa', 'burnup', 'ninguna']
             && texto(d.titulo, 150) && d.titulo.size() > 0
             && d.fase in ['inicio', 'planeacion', 'diseno', 'ejecucion', 'monitoreo', 'cierre', 'demolicion', 'otra']
             && texto(d.decision, 300) && d.decision.size() > 0
@@ -454,11 +455,18 @@ service cloud.firestore {
         function fechaInc(v) { return v is string && (v == '' || v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')); }
         function responsableInc(v) { return v is string && (v == '' || v in elProyecto().correos); }
         function coordInc(v) { return (v is int || v is float) && v >= 0 && v <= 1; }
+        // WEB-058: causa opcional, de una lista fija, para agrupar el Pareto. Vacía o ausente vale.
+        function causaInc(v) {
+          return v is string && (v == '' || v in ['Diseño', 'Interferencia entre disciplinas', 'Especificación',
+            'Cantidades', 'Constructabilidad', 'Cambio del dueño', 'Proveedor o contratista', 'Seguridad',
+            'Ambiental', 'Clima', 'Otra']);
+        }
         allow read: if miembro();
         allow create: if sube()
           && request.resource.data.keys().hasOnly(['numero', 'titulo', 'descripcion', 'responsable', 'estado', 'fechaLimite',
                                                     'hoja', 'hojaNumero', 'x', 'y', 'creadoPor', 'creado',
-                                                    'actualizadoPor', 'actualizado'])
+                                                    'actualizadoPor', 'actualizado', 'causa'])
+          && causaInc(request.resource.data.get('causa', ''))
           && request.resource.data.numero is int && request.resource.data.numero >= 1 && request.resource.data.numero <= 100000
           && texto(request.resource.data.titulo, 150) && request.resource.data.titulo.size() > 0
           && texto(request.resource.data.descripcion, 2000)
@@ -476,7 +484,8 @@ service cloud.firestore {
           && estadoInc(request.resource.data.estado)
           && ((sube()
                && request.resource.data.diff(resource.data).affectedKeys()
-                    .hasOnly(['titulo', 'descripcion', 'responsable', 'estado', 'fechaLimite', 'actualizadoPor', 'actualizado'])
+                    .hasOnly(['titulo', 'descripcion', 'responsable', 'estado', 'fechaLimite', 'causa', 'actualizadoPor', 'actualizado'])
+               && causaInc(request.resource.data.get('causa', ''))
                && texto(request.resource.data.titulo, 150) && request.resource.data.titulo.size() > 0
                && texto(request.resource.data.descripcion, 2000)
                && responsableInc(request.resource.data.responsable)

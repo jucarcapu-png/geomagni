@@ -11,6 +11,12 @@
 //   · tornado        qué partida mueve más el total (sensibilidad de una en una)
 //   · matrizPI       riesgos por probabilidad e impacto, con su nivel
 //   · arbolDecision  valor monetario esperado de cada alternativa
+//   · valorGanado    EVM: variaciones, índices CPI y SPI y pronósticos al terminar
+//   · rutaCritica    método de la ruta crítica: fechas tempranas y tardías, holguras y ruta
+//   · poderInteres   cuadrante de cada interesado según su poder y su interés
+//   · raci           matriz de responsabilidades con sus reglas (un solo A por actividad)
+//   · causaEfecto    espina de pescado: causas por categoría (6M)
+//   · avanceAcumulado  curva de avance con la línea de alcance (burnup) y lo que falta (burndown)
 //
 // Límite a propósito: Monte Carlo suma las partidas en serie (costos, o actividades una tras otra).
 // La red de un cronograma con actividades en paralelo la calcula el producto que tiene las dependencias
@@ -227,7 +233,10 @@ export function montecarlo({ partidas, iteraciones = 5000, semilla = 1, distribu
     p10: percentil(ord, 0.1), p50: percentil(ord, 0.5), p80: percentil(ord, 0.8), p90: percentil(ord, 0.9),
     sumaPert, sumaProbable,
     // Probabilidad de no pasarse del total más probable: suele ser baja, y es lo que Monte Carlo enseña.
-    probabilidadDelMasProbable: ord.filter((x) => x <= sumaProbable).length / iteraciones
+    probabilidadDelMasProbable: ord.filter((x) => x <= sumaProbable).length / iteraciones,
+    // Reserva para contingencias al 80 %: lo que hay que sumar al total más probable para tener
+    // 80 % de confianza (análisis de reservas del PMI).
+    reservaP80: Math.max(0, percentil(ord, 0.8) - sumaProbable)
   };
   if (meta !== undefined && meta !== null && meta !== "") {
     const m = Number(meta);
@@ -400,4 +409,178 @@ export function itemsPareto(filas, categoria, valor) {
     exigir(finito(v), `En la fila ${k + 1}, «${f[valor]}» no es un número.`);
     return { categoria: c, valor: Math.max(0, v) };
   });
+}
+
+
+// ---------------------------------------------------------------- valor ganado (EVM)
+
+// bac: presupuesto total; pv: valor planeado a la fecha; ev: valor ganado; ac: costo real.
+export function valorGanado({ bac, pv, ev, ac }) {
+  const [B, P, E, A] = [bac, pv, ev, ac].map(Number);
+  exigir([B, P, E, A].every(finito), "Escriba el presupuesto total, el valor planeado, el valor ganado y el costo real.");
+  exigir(B > 0 && P >= 0 && E >= 0 && A >= 0, "Los valores no pueden ser negativos y el presupuesto debe ser mayor que cero.");
+  exigir(E <= B * 1.000001, "El valor ganado no puede pasar del presupuesto total.");
+  const cpi = A > 0 ? E / A : null, spi = P > 0 ? E / P : null;
+  const eac = cpi ? B / cpi : null;
+  return {
+    cv: E - A, sv: E - P, cpi, spi, eac,
+    etc: eac === null ? null : eac - A,
+    vac: eac === null ? null : B - eac,
+    tcpi: B - A > 0 ? (B - E) / (B - A) : null,
+    // Pronóstico si el plazo también arrastra el costo (CPI × SPI).
+    eacCombinado: cpi && spi ? A + (B - E) / (cpi * spi) : null,
+    avance: E / B, gastado: A / B,
+    lectura: cpi === null || spi === null ? "Faltan datos para los índices."
+      : `${cpi >= 1 ? "Dentro del presupuesto" : "Por encima del presupuesto"} y ${spi >= 1 ? "al día o adelantado" : "atrasado"}.`
+  };
+}
+
+// ---------------------------------------------------------------- ruta crítica (CPM)
+
+// actividades: [{ nombre, duracion, predecesoras: ["nombre", …] }], dependencias fin-inicio.
+export function rutaCritica(actividades) {
+  exigir(Array.isArray(actividades) && actividades.length > 0, "Escriba al menos una actividad.");
+  exigir(actividades.length <= 500, "Son máximo 500 actividades.");
+  const porNombre = new Map();
+  for (const a of actividades) {
+    const n = String(a.nombre || "").trim();
+    exigir(n, "Hay una actividad sin nombre.");
+    exigir(!porNombre.has(n), `La actividad «${n}» está repetida.`);
+    const d = Number(a.duracion);
+    exigir(finito(d) && d >= 0, `La duración de «${n}» no es válida.`);
+    porNombre.set(n, { nombre: n, duracion: d, predecesoras: (a.predecesoras || []).map((x) => String(x).trim()).filter(Boolean) });
+  }
+  for (const a of porNombre.values()) for (const p of a.predecesoras) {
+    exigir(porNombre.has(p), `«${a.nombre}» depende de «${p}», que no está en la lista.`);
+    exigir(p !== a.nombre, `«${a.nombre}» no puede depender de sí misma.`);
+  }
+  // Orden topológico (Kahn); si sobra alguna, hay un ciclo.
+  const entrada = new Map([...porNombre.keys()].map((k) => [k, 0]));
+  const sucesoras = new Map([...porNombre.keys()].map((k) => [k, []]));
+  for (const a of porNombre.values()) for (const p of a.predecesoras) { entrada.set(a.nombre, entrada.get(a.nombre) + 1); sucesoras.get(p).push(a.nombre); }
+  const cola = [...porNombre.keys()].filter((k) => entrada.get(k) === 0), orden = [];
+  while (cola.length) {
+    const k = cola.shift(); orden.push(k);
+    for (const s of sucesoras.get(k)) { entrada.set(s, entrada.get(s) - 1); if (entrada.get(s) === 0) cola.push(s); }
+  }
+  exigir(orden.length === porNombre.size, "Las dependencias forman un círculo: revise las predecesoras.");
+  const r = new Map();
+  for (const k of orden) {
+    const a = porNombre.get(k);
+    const ic = a.predecesoras.reduce((m, p) => Math.max(m, r.get(p).ft), 0);
+    r.set(k, { ...a, it: ic, ft: ic + a.duracion });
+  }
+  const duracion = Math.max(...[...r.values()].map((x) => x.ft));
+  for (const k of orden.slice().reverse()) {
+    const x = r.get(k);
+    const ftt = sucesoras.get(k).length ? Math.min(...sucesoras.get(k).map((s) => r.get(s).itt)) : duracion;
+    x.ftt = ftt; x.itt = ftt - x.duracion; x.holgura = x.itt - x.it; x.critica = Math.abs(x.holgura) < 1e-9;
+  }
+  const lista = orden.map((k) => r.get(k));
+  return { duracion, actividades: lista, ruta: lista.filter((x) => x.critica).map((x) => x.nombre) };
+}
+
+// Lee «actividad; duración; predecesora, predecesora» (las predecesoras separadas por comas).
+export function leerActividades(texto) {
+  return String(texto || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l, k) => {
+    const p = l.split(";").map((x) => x.trim());
+    exigir(p.length >= 2, `Faltan datos en la línea ${k + 1}: actividad; duración; predecesoras.`);
+    const d = numero(p[1]);
+    exigir(finito(d), `En la línea ${k + 1}, «${p[1]}» no es una duración.`);
+    return { nombre: p[0], duracion: d, predecesoras: (p[2] || "").split(",").map((x) => x.trim()).filter(Boolean) };
+  });
+}
+
+// ---------------------------------------------------------------- poder e interés
+
+// interesados: [{ nombre, poder 1..5, interes 1..5 }]. Alto desde 3 (el centro va a «alto»).
+export const CUADRANTES = {
+  cerca: "Gestionar de cerca", satisfecho: "Mantener satisfecho", informado: "Mantener informado", monitorear: "Monitorear"
+};
+export function poderInteres(interesados) {
+  exigir(Array.isArray(interesados) && interesados.length > 0, "Escriba al menos un interesado.");
+  const lista = interesados.map((x) => {
+    const p = Number(x.poder), i = Number(x.interes);
+    exigir(Number.isInteger(p) && p >= 1 && p <= 5 && Number.isInteger(i) && i >= 1 && i <= 5,
+      `Poder e interés de «${x.nombre || "un interesado"}» van de 1 a 5.`);
+    const c = p >= 3 ? (i >= 3 ? "cerca" : "satisfecho") : (i >= 3 ? "informado" : "monitorear");
+    return { nombre: x.nombre || "", poder: p, interes: i, cuadrante: c, accion: CUADRANTES[c] };
+  }).sort((a, b) => b.poder * b.interes - a.poder * a.interes || a.nombre.localeCompare(b.nombre, "es"));
+  const grupos = Object.fromEntries(Object.keys(CUADRANTES).map((k) => [k, lista.filter((x) => x.cuadrante === k).map((x) => x.nombre)]));
+  return { interesados: lista, grupos };
+}
+
+// ---------------------------------------------------------------- RACI
+
+// filas: [{ actividad, asignaciones: { persona: "R"|"A"|"C"|"I"|"" } }]
+// Reglas del PMI: exactamente un A por actividad y al menos un R (el A puede ser también quien la hace).
+export function raci(filas) {
+  exigir(Array.isArray(filas) && filas.length > 0, "Escriba al menos una actividad.");
+  const personas = new Set();
+  const revision = filas.map((f) => {
+    const letras = Object.entries(f.asignaciones || {}).filter(([, v]) => v);
+    letras.forEach(([p, v]) => {
+      exigir(["R", "A", "C", "I"].includes(v), `En «${f.actividad}», «${v}» no es R, A, C ni I.`);
+      personas.add(p);
+    });
+    const a = letras.filter(([, v]) => v === "A").map(([p]) => p), r = letras.filter(([, v]) => v === "R").map(([p]) => p);
+    const problemas = [];
+    if (a.length === 0) problemas.push("no tiene quien rinda cuentas (A)");
+    if (a.length > 1) problemas.push(`tiene ${a.length} personas que rinden cuentas (A); debe ser una`);
+    if (r.length === 0) problemas.push("no tiene quien la ejecute (R)");
+    return { actividad: f.actividad, responsables: r, rindeCuentas: a, problemas };
+  });
+  const carga = {};
+  for (const f of filas) for (const [p, v] of Object.entries(f.asignaciones || {})) if (v === "R" || v === "A") carga[p] = (carga[p] || 0) + 1;
+  return { actividades: revision, personas: [...personas], carga, valida: revision.every((x) => x.problemas.length === 0) };
+}
+
+// Lee una tabla RACI escrita así: primera línea «actividad; persona1; persona2; …»; las demás,
+// «nombre de la actividad; R; A; ; I» (vacío = sin papel).
+export function leerRaci(texto) {
+  const ls = String(texto || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  exigir(ls.length >= 2, "Escriba la línea de personas y al menos una actividad.");
+  const personas = ls[0].split(";").map((x) => x.trim()).slice(1);
+  exigir(personas.length > 0 && personas.every(Boolean), "La primera línea debe ser: actividad; persona; persona…");
+  exigir(new Set(personas).size === personas.length, "Hay personas repetidas en la primera línea.");
+  return ls.slice(1).map((l) => {
+    const p = l.split(";").map((x) => x.trim().toUpperCase());
+    const nombre = l.split(";")[0].trim();
+    return { actividad: nombre, asignaciones: Object.fromEntries(personas.map((pe, i) => [pe, p[i + 1] || ""])) };
+  });
+}
+
+// ---------------------------------------------------------------- causa y efecto
+
+export const CATEGORIAS_6M = ["Mano de obra", "Métodos", "Materiales", "Maquinaria", "Medición", "Medio ambiente"];
+// causas: [{ categoria, causa }]. Las categorías son libres; las 6M son la plantilla de partida.
+export function causaEfecto(efecto, causas) {
+  exigir(String(efecto || "").trim(), "Escriba el efecto o problema que se analiza.");
+  exigir(Array.isArray(causas) && causas.length > 0, "Escriba al menos una causa.");
+  const grupos = new Map();
+  for (const c of causas) {
+    const cat = String(c.categoria || "").trim() || "Otras", txt = String(c.causa || "").trim();
+    exigir(txt, `Hay una causa vacía en «${cat}».`);
+    if (!grupos.has(cat)) grupos.set(cat, []);
+    grupos.get(cat).push(txt);
+  }
+  return { efecto: String(efecto).trim(), categorias: [...grupos.entries()].map(([categoria, lista]) => ({ categoria, causas: lista })) };
+}
+
+// ---------------------------------------------------------------- avance acumulado (burnup / burndown)
+
+// cortes: [{ fecha, hecho, alcance }] con el acumulado de puntos (o cualquier unidad) hecho y el alcance
+// total en cada corte. Devuelve lo que falta en cada corte y un pronóstico lineal de cuándo se termina.
+export function avanceAcumulado(cortes) {
+  exigir(Array.isArray(cortes) && cortes.length >= 2, "Hacen falta al menos dos cortes.");
+  const f = cortes.map((c) => {
+    const h = Number(c.hecho), a = Number(c.alcance);
+    exigir(String(c.fecha || "").trim(), "Hay un corte sin fecha.");
+    exigir(finito(h) && finito(a) && h >= 0 && a > 0 && h <= a, `En «${c.fecha}», lo hecho debe estar entre 0 y el alcance.`);
+    return { fecha: String(c.fecha).trim(), hecho: h, alcance: a, falta: a - h, avance: h / a };
+  });
+  const n = f.length, ritmo = (f[n - 1].hecho - f[0].hecho) / (n - 1);
+  const ultimo = f[n - 1];
+  return { cortes: f, ritmo, cambioAlcance: ultimo.alcance - f[0].alcance,
+    cortesParaTerminar: ritmo > 0 ? Math.ceil(ultimo.falta / ritmo) : null };
 }
