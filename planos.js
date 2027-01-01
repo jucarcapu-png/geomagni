@@ -63,7 +63,7 @@ const carpetasPorProyecto = new Map();   // pid -> [carpetas]
 const docsPorCarpeta = new Map();        // pid/fid -> [documentos]
 // WEB-054: el registro de interesados del PMI. Quien recibe los avisos del proyecto se guarda en el
 // mapa «avisos»; sin casilla se entiende que si los recibe, para que los proyectos de antes no cambien
-// de conducta. El envio de esos avisos por correo no esta hecho: exige facturacion activa.
+// de conducta. Los envia functions/avisos.js por la coleccion «mail»; no corren sin facturacion activa.
 const recibeAvisos = (p, correo) => ((p && p.avisos) || {})[correo] !== false;
 const pesoLegible = (n) => n >= 1048576 ? (n / 1048576).toFixed(1) + " MB"
   : n >= 1024 ? Math.round(n / 1024) + " kB" : n + " B";
