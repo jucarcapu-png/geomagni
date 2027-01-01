@@ -189,6 +189,13 @@ function pintarDetalle() {
       <div id="decisionesProyecto"><p class="planos-vacio">Cargando herramientas…</p></div>
     </section>
 
+    <section class="planos-hojas planos-riesgos" aria-labelledby="tituloRiesgos">
+      <div class="planos-hojas__cabeza">
+        <h3 id="tituloRiesgos" class="planos-subtitulo">Registro de riesgos</h3>
+      </div>
+      <div id="riesgosProyecto"><p class="planos-vacio">Cargando riesgos…</p></div>
+    </section>
+
     <h3 class="planos-subtitulo">Miembros <span>(${miembros.length} de ${MAX_MIEMBROS})</span></h3>
     <div class="tabla-envoltura">
       <table class="tabla tabla--admin planos-miembros">
@@ -716,10 +723,23 @@ async function montarDecisiones(pid) {
   } catch (err) { caja.innerHTML = '<p class="planos-vacio">No se pudieron cargar las herramientas de decisión.</p>'; }
 }
 
+// WEB-059: registro de riesgos del proyecto. Miran los miembros; crean y editan quienes suben; el dueño de
+// un riesgo actualiza su estado y su revisión; quitan el administrador o el coordinador.
+async function montarRiesgos(pid) {
+  const caja = $("#riesgosProyecto");
+  const p = proyectos.find((x) => x.id === pid);
+  if (!caja || !p) return;
+  try {
+    const m = await import("./riesgos-ui.js");
+    if (pid !== actual) return;
+    m.montar(caja, { S, pid, yo, puedeEditar: puedeSubir(p), puedeBorrar: reparteAcceso(p), miembros: () => (p.correos || []).slice() });
+  } catch (err) { caja.innerHTML = '<p class="planos-vacio">No se pudo cargar el registro de riesgos.</p>'; }
+}
+
 function pintar() {
   pintarLista();
   pintarDetalle();
-  if (actual) { cargarHojas(actual); cargarIncidencias(actual); cargarCarpetas(actual); pintarAvance(actual); montarDecisiones(actual); }
+  if (actual) { cargarHojas(actual); cargarIncidencias(actual); cargarCarpetas(actual); pintarAvance(actual); montarDecisiones(actual); montarRiesgos(actual); }
   $("#bloqueCrear").hidden = !puedeCrear;
   $("#avisoSinPlan").hidden = puedeCrear;
 }

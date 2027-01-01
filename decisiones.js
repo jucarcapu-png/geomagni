@@ -584,3 +584,39 @@ export function avanceAcumulado(cortes) {
   return { cortes: f, ritmo, cambioAlcance: ultimo.alcance - f[0].alcance,
     cortesParaTerminar: ritmo > 0 ? Math.ceil(ultimo.falta / ritmo) : null };
 }
+
+// ---------------------------------------------------------------- Monte Carlo de riesgos (WEB-059)
+
+// riesgos: [{ nombre, probabilidad 0..1, costo: { a, m, b }, dias: { a, m, b } }]. En cada iteración,
+// cada riesgo ocurre o no según su probabilidad; si ocurre, su costo y sus días salen de una beta-PERT.
+// Sirve para la reserva de contingencia de los riesgos que asume el propietario.
+export function montecarloRiesgos({ riesgos, iteraciones = 5000, semilla = 1 }) {
+  exigir(Array.isArray(riesgos), "Faltan los riesgos.");
+  exigir(Number.isInteger(iteraciones) && iteraciones >= 100 && iteraciones <= 100000, "Las iteraciones van de 100 a 100 000.");
+  const lista = riesgos.map((x) => {
+    const p = Number(x.probabilidad);
+    exigir(finito(p) && p >= 0 && p <= 1, `La probabilidad de «${x.nombre || "un riesgo"}» va de 0 a 1.`);
+    const tres = (t) => {
+      const v = { a: Number(t && t.a) || 0, m: Number(t && t.m) || 0, b: Number(t && t.b) || 0 };
+      exigir(v.a >= 0 && v.a <= v.m && v.m <= v.b, `Los valores de «${x.nombre || "un riesgo"}» deben ir de menor a mayor y no ser negativos.`);
+      return v;
+    };
+    return { p, c: tres(x.costo), d: tres(x.dias) };
+  });
+  const r = azar(semilla);
+  const costos = new Float64Array(iteraciones), dias = new Float64Array(iteraciones);
+  for (let i = 0; i < iteraciones; i++) {
+    let c = 0, d = 0;
+    for (const x of lista) {
+      if (r() < x.p) { c += betaPert(r, x.c.a, x.c.m, x.c.b); d += betaPert(r, x.d.a, x.d.m, x.d.b); }
+    }
+    costos[i] = c; dias[i] = d;
+  }
+  const oc = Array.from(costos).sort((x, y) => x - y), od = Array.from(dias).sort((x, y) => x - y);
+  const esperado = (k) => lista.reduce((s, x) => s + x.p * (x[k].a + 4 * x[k].m + x[k].b) / 6, 0);
+  return {
+    iteraciones,
+    costo: { esperado: esperado("c"), p50: percentil(oc, 0.5), p80: percentil(oc, 0.8), p90: percentil(oc, 0.9), max: oc[oc.length - 1] },
+    dias: { esperado: esperado("d"), p50: percentil(od, 0.5), p80: percentil(od, 0.8), p90: percentil(od, 0.9), max: od[od.length - 1] }
+  };
+}

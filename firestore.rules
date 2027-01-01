@@ -450,6 +450,57 @@ service cloud.firestore {
         allow delete: if reparteAcceso();
       }
 
+      // WEB-059: registro de riesgos del proyecto. Lo ven los miembros; lo crean y lo editan quienes suben,
+      // a su nombre y con la hora del servidor; el dueño de un riesgo actualiza solo su estado y su revisión;
+      // lo quitan el administrador del proyecto o el coordinador.
+      match /riesgos/{rid} {
+        function numRiesgo(v) { return (v is int || v is float) && v >= 0 && v <= 1000000000000000; }
+        function dueRiesgo(v) { return v is string && (v == '' || v in elProyecto().correos); }
+        function fechaRiesgo(v) { return v is string && (v == '' || v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')); }
+        function estadoRiesgo(v) { return v in ['abierto', 'seguimiento', 'materializado', 'cerrado']; }
+        function riesgoValido(d) {
+          return texto(d.titulo, 150) && d.titulo.size() > 0 && texto(d.causa, 300)
+            && d.categoria in ['costo', 'tiempo', 'calidad', 'alcance', 'hse', 'ambiental', 'legal', 'tecnico', 'otro']
+            && d.probabilidad is int && d.probabilidad >= 1 && d.probabilidad <= 5
+            && d.impacto is int && d.impacto >= 1 && d.impacto <= 5
+            && numRiesgo(d.probPct) && d.probPct <= 100
+            && numRiesgo(d.costoMin) && numRiesgo(d.costoProbable) && numRiesgo(d.costoMax)
+            && d.costoMin <= d.costoProbable && d.costoProbable <= d.costoMax
+            && numRiesgo(d.diasMin) && numRiesgo(d.diasProbable) && numRiesgo(d.diasMax)
+            && d.diasMin <= d.diasProbable && d.diasProbable <= d.diasMax
+            && d.respuesta in ['evitar', 'mitigar', 'transferir', 'aceptar', 'escalar']
+            && d.asume in ['propietario', 'contratista', 'proveedor', 'aseguradora', 'compartido']
+            && d.controla is bool && dueRiesgo(d.dueno) && texto(d.accion, 1000)
+            && estadoRiesgo(d.estado) && fechaRiesgo(d.proximaRevision) && texto(d.notaRevision, 1000);
+        }
+        allow read: if miembro();
+        allow create: if sube()
+          && request.resource.data.keys().hasOnly(['numero', 'titulo', 'causa', 'categoria', 'probabilidad', 'impacto', 'probPct',
+               'costoMin', 'costoProbable', 'costoMax', 'diasMin', 'diasProbable', 'diasMax', 'respuesta', 'asume', 'controla',
+               'dueno', 'accion', 'estado', 'proximaRevision', 'notaRevision', 'creadoPor', 'creado', 'actualizadoPor', 'actualizado'])
+          && request.resource.data.keys().hasAll(['numero', 'titulo', 'causa', 'categoria', 'probabilidad', 'impacto', 'probPct',
+               'costoMin', 'costoProbable', 'costoMax', 'diasMin', 'diasProbable', 'diasMax', 'respuesta', 'asume', 'controla',
+               'dueno', 'accion', 'estado', 'proximaRevision', 'notaRevision'])
+          && request.resource.data.numero is int && request.resource.data.numero >= 1 && request.resource.data.numero <= 100000
+          && riesgoValido(request.resource.data)
+          && request.resource.data.creadoPor == yo() && request.resource.data.creado == request.time
+          && request.resource.data.actualizadoPor == yo() && request.resource.data.actualizado == request.time;
+        allow update: if miembro()
+          && request.resource.data.actualizadoPor == yo() && request.resource.data.actualizado == request.time
+          && ((sube()
+               && request.resource.data.diff(resource.data).affectedKeys()
+                    .hasOnly(['titulo', 'causa', 'categoria', 'probabilidad', 'impacto', 'probPct', 'costoMin', 'costoProbable',
+                              'costoMax', 'diasMin', 'diasProbable', 'diasMax', 'respuesta', 'asume', 'controla', 'dueno',
+                              'accion', 'estado', 'proximaRevision', 'notaRevision', 'actualizadoPor', 'actualizado'])
+               && riesgoValido(request.resource.data))
+              || (resource.data.dueno == yo()
+               && request.resource.data.diff(resource.data).affectedKeys()
+                    .hasOnly(['estado', 'proximaRevision', 'notaRevision', 'actualizadoPor', 'actualizado'])
+               && estadoRiesgo(request.resource.data.estado) && fechaRiesgo(request.resource.data.proximaRevision)
+               && texto(request.resource.data.notaRevision, 1000)));
+        allow delete: if reparteAcceso();
+      }
+
       match /incidencias/{iid} {
         function estadoInc(v) { return v in ['Abierta', 'En curso', 'Resuelta', 'Cerrada']; }
         function fechaInc(v) { return v is string && (v == '' || v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')); }

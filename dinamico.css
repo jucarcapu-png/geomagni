@@ -272,4 +272,14 @@
 .decision-espina__efecto { grid-column: 1 / -1; background: var(--morado, #5b2a86); color: #fff; padding: 8px 12px; border-radius: 6px; font-weight: 600; }
 .decision-espina__rama { border-top: 3px solid var(--morado, #5b2a86); padding-top: 6px; }
 .decision-espina__rama ul { margin: 4px 0 0; padding-left: 18px; }
+.riesgo-barra { align-items: flex-end; gap: 10px; flex-wrap: wrap; margin: 8px 0; }
+.riesgo-fila--alto td:first-child { border-left: 4px solid #C0262D; }
+.riesgo-fila--medio td:first-child { border-left: 4px solid #E8730C; }
+.riesgo-fila--bajo td:first-child { border-left: 4px solid #1E7A46; }
+.riesgo-fila--cerrado { opacity: .55; }
+.riesgo-nivel { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: .85em; color: #fff; }
+.riesgo-nivel--alto { background: #C0262D; } .riesgo-nivel--medio { background: #E8730C; } .riesgo-nivel--bajo { background: #1E7A46; }
+.riesgo-contrato { border: 1px solid #d9cfe6; background: #f7f3fb; border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
+.riesgo-contrato p { margin: 4px 0 0; }
+.boton--mini { padding: 2px 8px; font-size: .85em; }
 
