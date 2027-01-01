@@ -292,3 +292,13 @@
 .cambio-estado--aceptada { background: #1E7A46; } .cambio-estado--rechazada { background: #C0262D; }
 .cambio-casillas { display: flex; flex-wrap: wrap; gap: 6px 14px; border: 1px solid #e3dcec; border-radius: 6px; padding: 6px 10px; margin: 6px 0; }
 
+/* WEB-050: contenido de un informe de Power BI en la lista de documentos */
+.pbi-resumen { flex-basis: 100%; margin: 8px 0 4px; padding: 10px 14px; border-left: 3px solid var(--morado, #5B2A86); background: rgba(91, 42, 134, .05); border-radius: 0 8px 8px 0; }
+.pbi-resumen ol, .pbi-resumen ul { margin: 6px 0 0 18px; padding: 0; }
+.pbi-resumen code { white-space: pre-wrap; word-break: break-word; font-size: .85em; }
+.pbi-resumen details summary { cursor: pointer; margin-top: 8px; font-weight: 600; }
+.planos-vivos { margin: 6px 0; }
+.pbi-vivo { flex-basis: 100%; margin: 8px 0; }
+.revit-visor { flex-basis: 100%; margin: 8px 0; }
+.revit-visor__lienzo { position: relative; width: 100%; aspect-ratio: 16 / 10; min-height: 360px; border: 1px solid var(--gris-200, #ddd); border-radius: 8px; overflow: hidden; background: #fff; }
+.pbi-vivo iframe { width: 100%; aspect-ratio: 16 / 10; min-height: 360px; border: 1px solid var(--gris-200, #ddd); border-radius: 8px; background: #fff; }

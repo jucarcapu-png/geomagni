@@ -19,6 +19,12 @@ const ROLES = { patrocinador: "Patrocinador", coordinador: "Coordinador", equipo
 // lo que dice el proyecto, pero no se ofrecen al elegir: lo nuevo se reparte con los cuatro de arriba.
 const ROLES_ANTERIORES = { dueno: "Dueño", residente: "Residente", ejecutor: "Ejecutor", disenador: "Diseñador" };
 const nombreRol = (r) => ROLES[r] || ROLES_ANTERIORES[r] || "";
+// Plural en español: «patrocinadores», «diseñadores», «interesados»; «equipo» no cambia.
+const pluralRol = (r) => {
+  const n = nombreRol(r).toLowerCase();
+  if (!n || r === "equipo") return n;
+  return /[aeiouáéíóú]$/.test(n) ? n + "s" : n + "es";
+};
 // WEB-055: la version del modelo de roles del proyecto. Sin campo = 1, que es como nacieron los de antes.
 // Un proyecto v1 sigue admitiendo sus roles de siempre y tambien los nuevos, para poder avanzar; uno v2
 // ya solo admite los cuatro. Aqui nunca se maquilla el rol: se muestra el que esta guardado.
@@ -57,13 +63,65 @@ const DESCRIPCION_FUNCION = {
 // quien no esta en la carpeta no la ve ni ve lo que hay dentro, aunque sea miembro. «Escritores»
 // suben y miran; «lectores» solo miran. Las reparte quien reparte el acceso del proyecto.
 const TIPOS_DOC = { informe_diario: "Informe diario", informe_semanal: "Informe semanal",
+                    informe_powerbi: "Informe de Power BI",
                     plano: "Plano", foto: "Fotografía", otro: "Otro documento" };
+// WEB-050: los informes de Power BI que arma TRAMA (o cualquiera del proyecto) se suben como archivo.
+// La página lee sus páginas y visuales, y de una plantilla .pbit también tablas y medidas; para ver
+// los datos o editarlo se descarga y se abre en Power BI Desktop, que es gratuito.
+const ES_POWERBI = /\.(pbix|pbit)$/i;
 const MAX_DOC = 100 * 1024 * 1024;
 const SDK_DOC = "https://www.gstatic.com/firebasejs/10.12.2/";
 const BUCKET_DOC = "gs://usuarios-geomagni.firebasestorage.app";
-const FORMATOS_DOC = ".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.csv,.txt";
+const FORMATOS_DOC = ".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.csv,.txt,.pbix,.pbit";
+// Tipo de cada formato, tal como lo aceptan las reglas de Storage. Algunos navegadores entregan el
+// archivo sin tipo (un .csv en un equipo sin Office, por ejemplo), y «application/octet-stream» lo
+// rechazan las reglas con un error que no dice por qué: se deduce de la extensión.
+const TIPO_POR_EXT = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png",
+  webp: "image/webp", doc: "application/msword", xls: "application/vnd.ms-excel", csv: "text/csv", txt: "text/plain",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  pbix: "application/vnd.ms-powerbi.pbix", pbit: "application/vnd.ms-powerbi.pbit" };
+const TIPO_ADMITIDO = /^(application\/pdf|image\/(jpeg|png|webp)|application\/vnd\.openxmlformats-officedocument\..*|application\/msword|application\/vnd\.ms-excel|application\/vnd\.ms-powerbi\.(pbix|pbit)|text\/csv|text\/plain)$/;
+const tipoDoc = (file) => {
+  if (TIPO_ADMITIDO.test(file.type || "")) return file.type;
+  const ext = (file.name.split(".").pop() || "").toLowerCase();
+  return TIPO_POR_EXT[ext] || file.type || "application/octet-stream";
+};
 const carpetasPorProyecto = new Map();   // pid -> [carpetas]
 const docsPorCarpeta = new Map();        // pid/fid -> [documentos]
+const vivosPorCarpeta = new Map();       // pid/fid -> [informes vivos de Power BI] (WEB-050)
+const modelosPorCarpeta = new Map();     // pid/fid -> [modelos de Revit en Autodesk] (WEB-057)
+// WEB-057: visor de Revit. Solo se guarda dónde está el modelo en Autodesk (proyecto «b.…» y elemento);
+// cada visitante inicia sesión con su propia cuenta de Autodesk y lo ve con sus permisos de allá.
+let revitPendiente = null;               // {pid, fid, mid} que abrir al volver del inicio de sesión de Autodesk
+const visoresRevit = new Map();          // mid -> visor abierto, para cerrarlo al ocultarlo
+// WEB-050: informe vivo de Power BI por «inserción segura». Se guarda solo el enlace; cada visitante
+// inicia sesión con su propia cuenta de Power BI dentro del marco y ve el informe con su licencia.
+// Acepta el enlace de «Insertar informe › Sitio web o portal» o el de la barra de direcciones del
+// informe abierto en Power BI, y devuelve siempre la forma reportEmbed. Cualquier otra cosa: null.
+function enlaceInsercion(texto) {
+  let u;
+  try { u = new URL(String(texto || "").trim()); } catch (e) { return null; }
+  if (u.protocol !== "https:" || u.hostname !== "app.powerbi.com") return null;
+  const guid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const q = new URLSearchParams();
+  if (u.pathname === "/reportEmbed") {
+    const rid = u.searchParams.get("reportId");
+    if (!rid || !guid.test(rid)) return null;
+    q.set("reportId", rid);
+    const g = u.searchParams.get("groupId");
+    if (g && guid.test(g)) q.set("groupId", g);
+  } else {
+    const m = u.pathname.match(/^\/groups\/([^/]+)\/reports\/([^/]+)/);
+    if (!m || !guid.test(m[2])) return null;
+    q.set("reportId", m[2]);
+    if (guid.test(m[1])) q.set("groupId", m[1]);   // «me» es el área personal: sin groupId
+  }
+  const ctid = u.searchParams.get("ctid");
+  if (ctid && guid.test(ctid)) q.set("ctid", ctid);
+  q.set("autoAuth", "true");
+  return "https://app.powerbi.com/reportEmbed?" + q.toString();
+}
 // WEB-054: el registro de interesados del PMI. Quien recibe los avisos del proyecto se guarda en el
 // mapa «avisos»; sin casilla se entiende que si los recibe, para que los proyectos de antes no cambien
 // de conducta. Los envia functions/avisos.js por la coleccion «mail»; no corren sin facturacion activa.
@@ -247,7 +305,7 @@ function pintarDetalle() {
       // WEB-051: la lista de interesados sale de los propios roles; no se lleva aparte.
       const cuenta = {};
       (p.correos || []).forEach((c) => { const r = rolDe(p, c); cuenta[r] = (cuenta[r] || 0) + 1; });
-      const partes = Object.keys(cuenta).map((r) => `${cuenta[r]} ${nombreRol(r).toLowerCase()}${cuenta[r] > 1 && r !== "equipo" ? "s" : ""}`);
+      const partes = Object.keys(cuenta).map((r) => `${cuenta[r]} ${cuenta[r] > 1 ? pluralRol(r) : nombreRol(r).toLowerCase()}`);
       return "Registro de interesados: " + esc(partes.join(" · "));
     })()}${admin && !p.coordinador ? " · Aún no hay coordinador: désele ese rol a alguien para que reparta el acceso." : ""}</p>
     <p class="planos-meta planos-registro">
@@ -654,14 +712,20 @@ function pintarAvance(pid) {
     const d = docsPorCarpeta.get(pid + "/" + c.id);
     return d === undefined ? n : n + d.length;
   }, 0);
+  // Abierta o En curso, igual que la cuenta de pendientes de la lista de incidencias. Los estados se
+  // guardan con mayúscula inicial («Cerrada», «Resuelta»): compararlos en minúscula los contaba todos.
   const abiertas = incidencias === undefined ? null
-    : incidencias.filter((i) => (i.estado || "abierta") !== "cerrada").length;
+    : incidencias.filter((i) => !i.estado || i.estado === "Abierta" || i.estado === "En curso").length;
+  // Quien reparte el acceso ve todas las carpetas, no solo las que le abrieron.
+  const p = proyectos.find((x) => x.id === pid);
+  const todasLasCarpetas = !!(p && reparteAcceso(p));
   const dato = (v, uno, varios) => v === null || v === undefined
     ? '<span class="planos-avance__dato"><strong>…</strong> <span>cargando</span></span>'
     : `<span class="planos-avance__dato"><strong>${v}</strong> <span>${v === 1 ? uno : varios}</span></span>`;
   caja.innerHTML = dato(hojas === undefined ? null : hojas.filter((h) => !h.suprimida).length, "hoja de planos", "hojas de planos")
     + dato(abiertas, "incidencia abierta", "incidencias abiertas")
-    + dato(carpetas === undefined ? null : carpetas.length, "carpeta a su nombre", "carpetas a su nombre")
+    + dato(carpetas === undefined ? null : carpetas.length,
+        todasLasCarpetas ? "carpeta" : "carpeta a su nombre", todasLasCarpetas ? "carpetas" : "carpetas a su nombre")
     + dato(carpetas === undefined ? null : docs, "documento", "documentos");
 }
 
@@ -691,6 +755,28 @@ function pintarCarpetas(pid) {
         </div>
         ${puedoSubir ? '<button class="boton boton--contorno-oscuro planos-doc-subir" type="button">Subir documento</button>' : ""}
       </div>
+      ${(() => {
+        const vivos = vivosPorCarpeta.get(pid + "/" + c.id) || [];
+        if (!vivos.length && !reparte) return "";
+        return `<div class="planos-vivos">${vivos.length ? `<ul class="planos-docs">${vivos.map((v) => `
+          <li data-vivo="${esc(v.id)}">
+            <span class="planos-doc-tipo">Power BI en vivo</span>
+            <button class="boton-texto planos-vivo-abrir" type="button">${esc(v.nombre)}</button>
+            ${reparte ? '<button class="boton-texto planos-vivo-quitar" type="button">Quitar</button>' : ""}
+          </li>`).join("")}</ul>` : ""}
+          ${reparte ? '<button class="boton-texto planos-vivo-nuevo" type="button">Agregar informe en vivo de Power BI</button>' : ""}</div>`;
+      })()}
+      ${(() => {
+        const modelos = modelosPorCarpeta.get(pid + "/" + c.id) || [];
+        if (!modelos.length && !reparte) return "";
+        return `<div class="planos-vivos planos-revit">${modelos.length ? `<ul class="planos-docs">${modelos.map((m) => `
+          <li data-modelo="${esc(m.id)}">
+            <span class="planos-doc-tipo">Modelo de Revit</span>
+            <button class="boton-texto planos-revit-abrir" type="button">${esc(m.nombre)}</button>
+            ${reparte ? '<button class="boton-texto planos-revit-quitar" type="button">Quitar</button>' : ""}
+          </li>`).join("")}</ul>` : ""}
+          ${reparte ? '<button class="boton-texto planos-revit-nuevo" type="button">Agregar modelo de Revit</button>' : ""}</div>`;
+      })()}
       <div class="planos-carpeta__docs">${docs === undefined
         ? '<p class="planos-vacio">Cargando…</p>'
         : docs.length === 0
@@ -698,14 +784,47 @@ function pintarCarpetas(pid) {
           : `<ul class="planos-docs">${docs.map((d) => `
               <li data-doc="${esc(d.id)}">
                 <span class="planos-doc-tipo">${esc(TIPOS_DOC[d.tipo] || "Documento")}</span>
-                <button class="boton-texto planos-doc-abrir" type="button">${esc(d.nombre)}</button>
+                <button class="boton-texto planos-doc-abrir" type="button"${ES_POWERBI.test(d.nombre || "") ? ' title="Descargar para abrirlo en Power BI Desktop"' : ""}>${esc(d.nombre)}</button>
                 <span class="planos-meta">${esc(pesoLegible(d.tamano || 0))} · ${esc(d.subidoPor || "")}</span>
+                ${ES_POWERBI.test(d.nombre || "") ? '<button class="boton-texto planos-doc-pbi" type="button">Ver contenido</button>' : ""}
                 ${(reparte || d.subidoPor === yo()) ? '<button class="boton-texto planos-doc-borrar" type="button">Quitar</button>' : ""}
               </li>`).join("")}</ul>`}</div>
     </article>`;
   }).join("");
-  lista.forEach((c) => { if (!docsPorCarpeta.has(pid + "/" + c.id)) cargarDocumentos(pid, c.id); });
+  lista.forEach((c) => {
+    if (!docsPorCarpeta.has(pid + "/" + c.id)) cargarDocumentos(pid, c.id);
+    if (!vivosPorCarpeta.has(pid + "/" + c.id)) cargarVivos(pid, c.id);
+    if (!modelosPorCarpeta.has(pid + "/" + c.id)) cargarModelos(pid, c.id);
+  });
   pintarAvance(pid);
+}
+
+async function cargarVivos(pid, fid) {
+  vivosPorCarpeta.set(pid + "/" + fid, []);   // marca de «ya pedido», para no repetir la consulta
+  try {
+    const r = await S.F.getDocs(S.F.collection(S.db, "proyectos", pid, "carpetas", fid, "informesVivos"));
+    vivosPorCarpeta.set(pid + "/" + fid, r.docs.map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "", "es")));
+  } catch (err) { return; }
+  if (pid === actual && vivosPorCarpeta.get(pid + "/" + fid).length) pintarCarpetas(pid);
+}
+
+async function cargarModelos(pid, fid) {
+  modelosPorCarpeta.set(pid + "/" + fid, []);   // marca de «ya pedido»
+  try {
+    const r = await S.F.getDocs(S.F.collection(S.db, "proyectos", pid, "carpetas", fid, "modelosRevit"));
+    modelosPorCarpeta.set(pid + "/" + fid, r.docs.map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "", "es")));
+  } catch (err) { return; }
+  if (pid !== actual) return;
+  if (modelosPorCarpeta.get(pid + "/" + fid).length) pintarCarpetas(pid);
+  // Al volver del inicio de sesión de Autodesk, abre el modelo que se pidió antes de salir.
+  if (revitPendiente && revitPendiente.pid === pid && revitPendiente.fid === fid) {
+    const li = $(`.planos-carpeta[data-carpeta="${CSS.escape(fid)}"] li[data-modelo="${CSS.escape(revitPendiente.mid)}"]`);
+    revitPendiente = null;
+    const b = li && li.querySelector(".planos-revit-abrir");
+    if (b) b.click();
+  }
 }
 
 async function cargarDocumentos(pid, fid) {
@@ -1066,7 +1185,7 @@ function enlazar() {
         .replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 90) || "documento";
       const ruta = `proyectos/${actual}/carpetas/${fid}/${Date.now()}_${limpio}`;
       const tarea = St.uploadBytesResumable(St.ref(St.getStorage(S.app, BUCKET_DOC), ruta), file,
-        { contentType: file.type || "application/octet-stream" });
+        { contentType: tipoDoc(file) });
       await new Promise((ok, mal) => tarea.on("state_changed",
         (s) => { nota.textContent = "Subiendo… " + Math.round(100 * s.bytesTransferred / (s.totalBytes || 1)) + "%"; }, mal, ok));
       await S.F.addDoc(S.F.collection(S.db, "proyectos", actual, "carpetas", fid, "documentos"), {
@@ -1094,6 +1213,213 @@ function enlazar() {
     b.disabled = false;
   });
 
+  // WEB-050: informes vivos de Power BI. Agregar (quien reparte), abrir en un marco y quitar.
+  det.addEventListener("click", (e) => {
+    const b = e.target.closest(".planos-vivo-nuevo");
+    if (!b) return;
+    const art = b.closest(".planos-carpeta");
+    const viejo = $(".planos-vivo-form");
+    if (viejo) viejo.remove();
+    b.insertAdjacentHTML("afterend", `
+      <form class="formulario planos-vivo-form" novalidate>
+        <div class="planos-fila">
+          <div class="campo"><label for="vivoNombre">Nombre</label>
+            <input id="vivoNombre" name="nombre" type="text" maxlength="120" required placeholder="Avance semanal de obra"></div>
+          <div class="campo"><label for="vivoEnlace">Enlace del informe en Power BI</label>
+            <input id="vivoEnlace" name="enlace" type="url" maxlength="600" required placeholder="https://app.powerbi.com/…"></div>
+        </div>
+        <p class="planos-meta">Péguelo desde Power BI: el informe abierto en el navegador, o Archivo › Insertar informe ›
+          Sitio web o portal. Quien esté en esta carpeta lo verá aquí al iniciar sesión con su cuenta de Power BI,
+          si su dueño se lo compartió en Power BI.</p>
+        <div class="planos-carpeta-form__pie">
+          <button class="boton boton--morado" type="submit">Agregar</button>
+          <button class="boton-texto planos-vivo-cancelar" type="button">Cancelar</button>
+          <span class="planos-meta planos-vivo-estado" role="status"></span>
+        </div>
+      </form>`);
+    $("#vivoNombre", art).focus();
+  });
+  det.addEventListener("click", (e) => {
+    if (!e.target.closest(".planos-vivo-cancelar")) return;
+    const f = e.target.closest(".planos-vivo-form");
+    if (f) f.remove();
+  });
+  det.addEventListener("submit", async (e) => {
+    const form = e.target.closest(".planos-vivo-form");
+    if (!form) return;
+    e.preventDefault();
+    const fid = form.closest(".planos-carpeta").dataset.carpeta;
+    const nota = $(".planos-vivo-estado", form);
+    const nombre = form.nombre.value.trim().slice(0, 120);
+    const enlace = enlaceInsercion(form.enlace.value);
+    if (nombre.length < 2) { nota.textContent = "Escriba el nombre del informe."; return; }
+    if (!enlace) { nota.textContent = "Ese no es un enlace de un informe de Power BI (app.powerbi.com)."; return; }
+    const boton = $("button[type=submit]", form);
+    boton.disabled = true;
+    try {
+      await S.F.addDoc(S.F.collection(S.db, "proyectos", actual, "carpetas", fid, "informesVivos"),
+        { nombre, enlace, creadoPor: yo(), creado: S.F.serverTimestamp() });
+      form.remove();
+      await cargarVivos(actual, fid);
+      pintarCarpetas(actual);
+    } catch (err) { nota.textContent = errorTexto(err); boton.disabled = false; }
+  });
+  det.addEventListener("click", async (e) => {
+    const b = e.target.closest(".planos-vivo-abrir, .planos-vivo-quitar");
+    if (!b) return;
+    const li = b.closest("li");
+    const fid = b.closest(".planos-carpeta").dataset.carpeta;
+    const v = (vivosPorCarpeta.get(actual + "/" + fid) || []).find((x) => x.id === li.dataset.vivo);
+    if (!v) return;
+    if (b.classList.contains("planos-vivo-quitar")) {
+      if (!confirm(`¿Quitar «${v.nombre}» de la carpeta? El informe sigue en Power BI.`)) return;
+      b.disabled = true;
+      try {
+        await S.F.deleteDoc(S.F.doc(S.db, "proyectos", actual, "carpetas", fid, "informesVivos", v.id));
+        await cargarVivos(actual, fid);
+        pintarCarpetas(actual);
+      } catch (err) { estado(errorTexto(err), "error"); b.disabled = false; }
+      return;
+    }
+    const abierto = li.querySelector(".pbi-vivo");
+    if (abierto) { abierto.remove(); return; }
+    const src = enlaceInsercion(v.enlace);
+    if (!src) { estado("El enlace guardado no es válido.", "error"); return; }
+    li.insertAdjacentHTML("beforeend", `<div class="pbi-vivo">
+      <p class="planos-meta">Inicie sesión con su cuenta de Power BI (de trabajo o de estudiante). Verá el informe si su
+        dueño se lo compartió en Power BI y si su cuenta tiene licencia para verlo.</p>
+      <iframe title="${esc(v.nombre)}" src="${esc(src)}" allowfullscreen loading="lazy"></iframe></div>`);
+  });
+
+  // WEB-057: modelos de Revit. Agregar (quien reparte), quitar y abrir con la cuenta de Autodesk.
+  det.addEventListener("click", (e) => {
+    const b = e.target.closest(".planos-revit-nuevo");
+    if (!b) return;
+    const art = b.closest(".planos-carpeta");
+    const viejo = $(".planos-revit-form");
+    if (viejo) viejo.remove();
+    b.insertAdjacentHTML("afterend", `
+      <form class="formulario planos-revit-form" novalidate>
+        <div class="planos-fila">
+          <div class="campo"><label for="revitNombre">Nombre</label>
+            <input id="revitNombre" name="nombre" type="text" maxlength="120" required placeholder="Modelo arquitectónico"></div>
+          <div class="campo"><label for="revitEnlace">Enlace del modelo en Autodesk</label>
+            <input id="revitEnlace" name="enlace" type="url" maxlength="800" required placeholder="https://acc.autodesk.com/…"></div>
+        </div>
+        <p class="planos-meta">Abra el archivo en Autodesk Docs, ACC o BIM 360 y copie la dirección del navegador. Quien esté
+          en esta carpeta lo verá aquí al iniciar sesión con su cuenta de Autodesk, si tiene acceso a ese archivo allá.</p>
+        <div class="planos-carpeta-form__pie">
+          <button class="boton boton--morado" type="submit">Agregar</button>
+          <button class="boton-texto planos-revit-cancelar" type="button">Cancelar</button>
+          <span class="planos-meta planos-revit-estado" role="status"></span>
+        </div>
+      </form>`);
+    $("#revitNombre", art).focus();
+  });
+  det.addEventListener("click", (e) => {
+    if (!e.target.closest(".planos-revit-cancelar")) return;
+    const f = e.target.closest(".planos-revit-form");
+    if (f) f.remove();
+  });
+  det.addEventListener("submit", async (e) => {
+    const form = e.target.closest(".planos-revit-form");
+    if (!form) return;
+    e.preventDefault();
+    const fid = form.closest(".planos-carpeta").dataset.carpeta;
+    const nota = $(".planos-revit-estado", form);
+    const nombre = form.nombre.value.trim().slice(0, 120);
+    const R = await import("./revit-visor.js");
+    const m = R.leerEnlaceAutodesk(form.enlace.value);
+    if (nombre.length < 2) { nota.textContent = "Escriba el nombre del modelo."; return; }
+    if (!m) { nota.textContent = "Ese no es el enlace de un archivo de Autodesk Docs, ACC o BIM 360."; return; }
+    const boton = $("button[type=submit]", form);
+    boton.disabled = true;
+    try {
+      await S.F.addDoc(S.F.collection(S.db, "proyectos", actual, "carpetas", fid, "modelosRevit"),
+        { nombre, proyecto: m.proyecto, item: m.item, creadoPor: yo(), creado: S.F.serverTimestamp() });
+      form.remove();
+      await cargarModelos(actual, fid);
+      pintarCarpetas(actual);
+    } catch (err) { nota.textContent = errorTexto(err); boton.disabled = false; }
+  });
+  det.addEventListener("click", async (e) => {
+    const b = e.target.closest(".planos-revit-abrir, .planos-revit-quitar, .planos-revit-entrar");
+    if (!b) return;
+    const li = b.closest("li");
+    const fid = b.closest(".planos-carpeta").dataset.carpeta;
+    const m = (modelosPorCarpeta.get(actual + "/" + fid) || []).find((x) => x.id === li.dataset.modelo);
+    if (!m) return;
+    const R = await import("./revit-visor.js");
+    if (b.classList.contains("planos-revit-quitar")) {
+      if (!confirm(`¿Quitar «${m.nombre}» de la carpeta? El modelo sigue en Autodesk.`)) return;
+      b.disabled = true;
+      try {
+        await S.F.deleteDoc(S.F.doc(S.db, "proyectos", actual, "carpetas", fid, "modelosRevit", m.id));
+        await cargarModelos(actual, fid);
+        pintarCarpetas(actual);
+      } catch (err) { estado(errorTexto(err), "error"); b.disabled = false; }
+      return;
+    }
+    if (b.classList.contains("planos-revit-entrar")) {
+      try { await R.iniciarSesionAutodesk({ pid: actual, fid, mid: m.id }); }
+      catch (err) { estado(err.message, "error"); }
+      return;
+    }
+    const abierto = li.querySelector(".revit-visor");
+    if (abierto) {
+      const v = visoresRevit.get(m.id);
+      if (v) { try { v.finish(); } catch (er) { /* el visor ya estaba cerrado */ } visoresRevit.delete(m.id); }
+      abierto.remove();
+      return;
+    }
+    if (!R.configurado()) {
+      li.insertAdjacentHTML("beforeend", `<div class="revit-visor"><p class="planos-meta">El visor de Revit todavía no
+        está activo: falta que GEOMAGNI registre su aplicación en Autodesk.</p></div>`);
+      return;
+    }
+    if (!R.credencial()) {
+      li.insertAdjacentHTML("beforeend", `<div class="revit-visor"><p class="planos-meta">Para ver el modelo, inicie sesión
+        con su cuenta de Autodesk. Verá los modelos a los que su cuenta tiene acceso en Autodesk.</p>
+        <button class="boton boton--contorno-oscuro planos-revit-entrar" type="button">Iniciar sesión con Autodesk</button></div>`);
+      return;
+    }
+    li.insertAdjacentHTML("beforeend", `<div class="revit-visor"><p class="planos-meta revit-visor__estado">Abriendo el modelo…</p>
+      <div class="revit-visor__lienzo"></div></div>`);
+    const caja = li.querySelector(".revit-visor");
+    try {
+      visoresRevit.set(m.id, await R.abrirModelo($(".revit-visor__lienzo", caja), m));
+      $(".revit-visor__estado", caja).remove();
+    } catch (err) {
+      $(".revit-visor__estado", caja).textContent = err.message;
+      $(".revit-visor__lienzo", caja).remove();
+    }
+  });
+
+  // WEB-050: ver qué trae un informe de Power BI sin salir de la página. Se descarga con el mismo
+  // permiso que abrirlo (storage.rules) y se lee en el navegador con powerbi-lector.js.
+  det.addEventListener("click", async (e) => {
+    const b = e.target.closest(".planos-doc-pbi");
+    if (!b) return;
+    const li = b.closest("li");
+    const abierto = li.querySelector(".pbi-resumen, .pbi-error");
+    if (abierto) { abierto.remove(); b.textContent = "Ver contenido"; return; }
+    const fid = b.closest(".planos-carpeta").dataset.carpeta;
+    const d = (docsPorCarpeta.get(actual + "/" + fid) || []).find((x) => x.id === li.dataset.doc);
+    if (!d) return;
+    b.disabled = true;
+    b.textContent = "Leyendo…";
+    try {
+      const [St, L] = await Promise.all([import(SDK_DOC + "firebase-storage.js"), import("./powerbi-lector.js")]);
+      const bytes = await St.getBytes(St.ref(St.getStorage(S.app, BUCKET_DOC), d.archivo));
+      li.insertAdjacentHTML("beforeend", L.resumenHTML(await L.leerPowerBI(bytes), esc));
+      b.textContent = "Ocultar contenido";
+    } catch (err) {
+      li.insertAdjacentHTML("beforeend", `<p class="planos-meta pbi-error">${esc(err && err.code ? errorTexto(err) : (err && err.message) || "No se pudo leer el informe.")}</p>`);
+      b.textContent = "Ocultar";
+    }
+    b.disabled = false;
+  });
+
   det.addEventListener("click", async (e) => {
     const b = e.target.closest(".planos-doc-borrar");
     if (!b) return;
@@ -1105,6 +1431,16 @@ function enlazar() {
     b.disabled = true;
     try {
       await S.F.deleteDoc(S.F.doc(S.db, "proyectos", actual, "carpetas", fid, "documentos", did));
+      // El archivo de Storage solo lo puede borrar quien reparte el acceso (storage.rules). Sin esto
+      // quedaba guardado, ocupando espacio, aunque ya no apareciera en la carpeta. Si falla, la ficha
+      // ya se quitó y no se avisa: el archivo huérfano no lo ve nadie.
+      const p = proyectos.find((x) => x.id === actual);
+      if (p && reparteAcceso(p) && d.archivo) {
+        try {
+          const St = await import(SDK_DOC + "firebase-storage.js");
+          await St.deleteObject(St.ref(St.getStorage(S.app, BUCKET_DOC), d.archivo));
+        } catch (e2) { /* el archivo ya no existía o no se pudo borrar */ }
+      }
       docsPorCarpeta.delete(actual + "/" + fid);
       await cargarDocumentos(actual, fid);
     } catch (err) { estado(errorTexto(err), "error"); b.disabled = false; }
@@ -1209,12 +1545,34 @@ function enlazar() {
 }
 
 let enlazado = false;
+let correoCargado = "";
 async function arrancar() {
   if (!S || !usuario || !$("#panelPlanos")) return;
   if (!usuario.emailVerified) {
     $("#contenidoPlanos").hidden = true;
     estado("Confirme primero su correo desde «Mi cuenta» para usar Planos.", "error");
     return;
+  }
+  // Los oyentes se enlazan una sola vez y antes de esperar nada: «geomagni-sesion» y «geomagni-usuario»
+  // pueden llegar seguidos, y si el enlace quedaba después de la espera, dos arranques a la vez lo
+  // hacían dos veces y cada clic se atendía doble (dos confirmaciones, dos guardados).
+  if (!enlazado) { enlazado = true; enlazar(); }
+  // Si entra otra cuenta sin recargar la página, no se le muestra nada de lo que cargó la anterior.
+  if (correoCargado && correoCargado !== yo()) {
+    [hojasPorProyecto, seriesPorProyecto, incidenciasPorProyecto, carpetasPorProyecto, docsPorCarpeta, vivosPorCarpeta,
+     modelosPorCarpeta, filtrosHojas, filtrosInc].forEach((m) => m.clear());
+    actual = null;
+    hojaEditando = null;
+  }
+  correoCargado = yo();
+  // WEB-057: si se vuelve del inicio de sesión de Autodesk, se cambia el código por la credencial de
+  // esta pestaña y se recuerda qué modelo se quería abrir.
+  if (/[?&]code=/.test(location.search)) {
+    try {
+      const R = await import("./revit-visor.js");
+      const extra = await R.completarInicioAutodesk();
+      if (extra && extra.pid && extra.fid && extra.mid) { revitPendiente = extra; actual = extra.pid; }
+    } catch (err) { estado(err.message, "error"); }
   }
   estado("Cargando sus proyectos…");
   try {
@@ -1225,7 +1583,6 @@ async function arrancar() {
   }
   estado("");
   $("#contenidoPlanos").hidden = false;
-  if (!enlazado) { enlazar(); enlazado = true; }
   pintar();
 }
 
