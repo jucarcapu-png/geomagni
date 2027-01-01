@@ -243,4 +243,6 @@
 .pbi-resumen details summary { cursor: pointer; margin-top: 8px; font-weight: 600; }
 .planos-vivos { margin: 6px 0; }
 .pbi-vivo { flex-basis: 100%; margin: 8px 0; }
+.revit-visor { flex-basis: 100%; margin: 8px 0; }
+.revit-visor__lienzo { position: relative; width: 100%; aspect-ratio: 16 / 10; min-height: 360px; border: 1px solid var(--gris-200, #ddd); border-radius: 8px; overflow: hidden; background: #fff; }
 .pbi-vivo iframe { width: 100%; aspect-ratio: 16 / 10; min-height: 360px; border: 1px solid var(--gris-200, #ddd); border-radius: 8px; background: #fff; }

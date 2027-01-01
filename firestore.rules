@@ -371,6 +371,24 @@ service cloud.firestore {
           allow update: if false;
           allow delete: if reparteAcceso();
         }
+        // WEB-057: modelos de Revit que viven en Autodesk. Solo se guarda dónde están; cada visitante los
+        // abre con su propia cuenta de Autodesk. Los ven los mismos que la carpeta; los pone y los quita
+        // quien reparte el acceso.
+        match /modelosRevit/{mid} {
+          function modeloValido(d) {
+            return d.keys().hasOnly(['nombre', 'proyecto', 'item', 'creadoPor', 'creado'])
+              && texto(d.nombre, 120) && d.nombre.size() > 1
+              && d.proyecto is string && d.proyecto.matches('^b[.][0-9a-f-]{36}$')
+              && d.item is string && d.item.size() <= 120
+              && d.item.matches('^urn:adsk[.]wip[a-z]+:dm[.]lineage:[A-Za-z0-9_-]{10,60}$');
+          }
+          allow read: if admin() || reparteAcceso() || (miembro() && yo() in laCarpeta().correos);
+          allow create: if reparteAcceso() && modeloValido(request.resource.data)
+            && request.resource.data.creadoPor == yo()
+            && request.resource.data.creado == request.time;
+          allow update: if false;
+          allow delete: if reparteAcceso();
+        }
       }
 
       match /conjuntos/{cid} {

@@ -87,6 +87,11 @@ const tipoDoc = (file) => {
 const carpetasPorProyecto = new Map();   // pid -> [carpetas]
 const docsPorCarpeta = new Map();        // pid/fid -> [documentos]
 const vivosPorCarpeta = new Map();       // pid/fid -> [informes vivos de Power BI] (WEB-050)
+const modelosPorCarpeta = new Map();     // pid/fid -> [modelos de Revit en Autodesk] (WEB-057)
+// WEB-057: visor de Revit. Solo se guarda dónde está el modelo en Autodesk (proyecto «b.…» y elemento);
+// cada visitante inicia sesión con su propia cuenta de Autodesk y lo ve con sus permisos de allá.
+let revitPendiente = null;               // {pid, fid, mid} que abrir al volver del inicio de sesión de Autodesk
+const visoresRevit = new Map();          // mid -> visor abierto, para cerrarlo al ocultarlo
 // WEB-050: informe vivo de Power BI por «inserción segura». Se guarda solo el enlace; cada visitante
 // inicia sesión con su propia cuenta de Power BI dentro del marco y ve el informe con su licencia.
 // Acepta el enlace de «Insertar informe › Sitio web o portal» o el de la barra de direcciones del
@@ -737,6 +742,17 @@ function pintarCarpetas(pid) {
           </li>`).join("")}</ul>` : ""}
           ${reparte ? '<button class="boton-texto planos-vivo-nuevo" type="button">Agregar informe en vivo de Power BI</button>' : ""}</div>`;
       })()}
+      ${(() => {
+        const modelos = modelosPorCarpeta.get(pid + "/" + c.id) || [];
+        if (!modelos.length && !reparte) return "";
+        return `<div class="planos-vivos planos-revit">${modelos.length ? `<ul class="planos-docs">${modelos.map((m) => `
+          <li data-modelo="${esc(m.id)}">
+            <span class="planos-doc-tipo">Modelo de Revit</span>
+            <button class="boton-texto planos-revit-abrir" type="button">${esc(m.nombre)}</button>
+            ${reparte ? '<button class="boton-texto planos-revit-quitar" type="button">Quitar</button>' : ""}
+          </li>`).join("")}</ul>` : ""}
+          ${reparte ? '<button class="boton-texto planos-revit-nuevo" type="button">Agregar modelo de Revit</button>' : ""}</div>`;
+      })()}
       <div class="planos-carpeta__docs">${docs === undefined
         ? '<p class="planos-vacio">Cargando…</p>'
         : docs.length === 0
@@ -754,6 +770,7 @@ function pintarCarpetas(pid) {
   lista.forEach((c) => {
     if (!docsPorCarpeta.has(pid + "/" + c.id)) cargarDocumentos(pid, c.id);
     if (!vivosPorCarpeta.has(pid + "/" + c.id)) cargarVivos(pid, c.id);
+    if (!modelosPorCarpeta.has(pid + "/" + c.id)) cargarModelos(pid, c.id);
   });
   pintarAvance(pid);
 }
@@ -766,6 +783,24 @@ async function cargarVivos(pid, fid) {
       .sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "", "es")));
   } catch (err) { return; }
   if (pid === actual && vivosPorCarpeta.get(pid + "/" + fid).length) pintarCarpetas(pid);
+}
+
+async function cargarModelos(pid, fid) {
+  modelosPorCarpeta.set(pid + "/" + fid, []);   // marca de «ya pedido»
+  try {
+    const r = await S.F.getDocs(S.F.collection(S.db, "proyectos", pid, "carpetas", fid, "modelosRevit"));
+    modelosPorCarpeta.set(pid + "/" + fid, r.docs.map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (a.nombre || "").localeCompare(b.nombre || "", "es")));
+  } catch (err) { return; }
+  if (pid !== actual) return;
+  if (modelosPorCarpeta.get(pid + "/" + fid).length) pintarCarpetas(pid);
+  // Al volver del inicio de sesión de Autodesk, abre el modelo que se pidió antes de salir.
+  if (revitPendiente && revitPendiente.pid === pid && revitPendiente.fid === fid) {
+    const li = $(`.planos-carpeta[data-carpeta="${CSS.escape(fid)}"] li[data-modelo="${CSS.escape(revitPendiente.mid)}"]`);
+    revitPendiente = null;
+    const b = li && li.querySelector(".planos-revit-abrir");
+    if (b) b.click();
+  }
 }
 
 async function cargarDocumentos(pid, fid) {
@@ -1190,6 +1225,110 @@ function enlazar() {
       <iframe title="${esc(v.nombre)}" src="${esc(src)}" allowfullscreen loading="lazy"></iframe></div>`);
   });
 
+  // WEB-057: modelos de Revit. Agregar (quien reparte), quitar y abrir con la cuenta de Autodesk.
+  det.addEventListener("click", (e) => {
+    const b = e.target.closest(".planos-revit-nuevo");
+    if (!b) return;
+    const art = b.closest(".planos-carpeta");
+    const viejo = $(".planos-revit-form");
+    if (viejo) viejo.remove();
+    b.insertAdjacentHTML("afterend", `
+      <form class="formulario planos-revit-form" novalidate>
+        <div class="planos-fila">
+          <div class="campo"><label for="revitNombre">Nombre</label>
+            <input id="revitNombre" name="nombre" type="text" maxlength="120" required placeholder="Modelo arquitectónico"></div>
+          <div class="campo"><label for="revitEnlace">Enlace del modelo en Autodesk</label>
+            <input id="revitEnlace" name="enlace" type="url" maxlength="800" required placeholder="https://acc.autodesk.com/…"></div>
+        </div>
+        <p class="planos-meta">Abra el archivo en Autodesk Docs, ACC o BIM 360 y copie la dirección del navegador. Quien esté
+          en esta carpeta lo verá aquí al iniciar sesión con su cuenta de Autodesk, si tiene acceso a ese archivo allá.</p>
+        <div class="planos-carpeta-form__pie">
+          <button class="boton boton--morado" type="submit">Agregar</button>
+          <button class="boton-texto planos-revit-cancelar" type="button">Cancelar</button>
+          <span class="planos-meta planos-revit-estado" role="status"></span>
+        </div>
+      </form>`);
+    $("#revitNombre", art).focus();
+  });
+  det.addEventListener("click", (e) => {
+    if (!e.target.closest(".planos-revit-cancelar")) return;
+    const f = e.target.closest(".planos-revit-form");
+    if (f) f.remove();
+  });
+  det.addEventListener("submit", async (e) => {
+    const form = e.target.closest(".planos-revit-form");
+    if (!form) return;
+    e.preventDefault();
+    const fid = form.closest(".planos-carpeta").dataset.carpeta;
+    const nota = $(".planos-revit-estado", form);
+    const nombre = form.nombre.value.trim().slice(0, 120);
+    const R = await import("./revit-visor.js");
+    const m = R.leerEnlaceAutodesk(form.enlace.value);
+    if (nombre.length < 2) { nota.textContent = "Escriba el nombre del modelo."; return; }
+    if (!m) { nota.textContent = "Ese no es el enlace de un archivo de Autodesk Docs, ACC o BIM 360."; return; }
+    const boton = $("button[type=submit]", form);
+    boton.disabled = true;
+    try {
+      await S.F.addDoc(S.F.collection(S.db, "proyectos", actual, "carpetas", fid, "modelosRevit"),
+        { nombre, proyecto: m.proyecto, item: m.item, creadoPor: yo(), creado: S.F.serverTimestamp() });
+      form.remove();
+      await cargarModelos(actual, fid);
+      pintarCarpetas(actual);
+    } catch (err) { nota.textContent = errorTexto(err); boton.disabled = false; }
+  });
+  det.addEventListener("click", async (e) => {
+    const b = e.target.closest(".planos-revit-abrir, .planos-revit-quitar, .planos-revit-entrar");
+    if (!b) return;
+    const li = b.closest("li");
+    const fid = b.closest(".planos-carpeta").dataset.carpeta;
+    const m = (modelosPorCarpeta.get(actual + "/" + fid) || []).find((x) => x.id === li.dataset.modelo);
+    if (!m) return;
+    const R = await import("./revit-visor.js");
+    if (b.classList.contains("planos-revit-quitar")) {
+      if (!confirm(`¿Quitar «${m.nombre}» de la carpeta? El modelo sigue en Autodesk.`)) return;
+      b.disabled = true;
+      try {
+        await S.F.deleteDoc(S.F.doc(S.db, "proyectos", actual, "carpetas", fid, "modelosRevit", m.id));
+        await cargarModelos(actual, fid);
+        pintarCarpetas(actual);
+      } catch (err) { estado(errorTexto(err), "error"); b.disabled = false; }
+      return;
+    }
+    if (b.classList.contains("planos-revit-entrar")) {
+      try { await R.iniciarSesionAutodesk({ pid: actual, fid, mid: m.id }); }
+      catch (err) { estado(err.message, "error"); }
+      return;
+    }
+    const abierto = li.querySelector(".revit-visor");
+    if (abierto) {
+      const v = visoresRevit.get(m.id);
+      if (v) { try { v.finish(); } catch (er) { /* el visor ya estaba cerrado */ } visoresRevit.delete(m.id); }
+      abierto.remove();
+      return;
+    }
+    if (!R.configurado()) {
+      li.insertAdjacentHTML("beforeend", `<div class="revit-visor"><p class="planos-meta">El visor de Revit todavía no
+        está activo: falta que GEOMAGNI registre su aplicación en Autodesk.</p></div>`);
+      return;
+    }
+    if (!R.credencial()) {
+      li.insertAdjacentHTML("beforeend", `<div class="revit-visor"><p class="planos-meta">Para ver el modelo, inicie sesión
+        con su cuenta de Autodesk. Verá los modelos a los que su cuenta tiene acceso en Autodesk.</p>
+        <button class="boton boton--contorno-oscuro planos-revit-entrar" type="button">Iniciar sesión con Autodesk</button></div>`);
+      return;
+    }
+    li.insertAdjacentHTML("beforeend", `<div class="revit-visor"><p class="planos-meta revit-visor__estado">Abriendo el modelo…</p>
+      <div class="revit-visor__lienzo"></div></div>`);
+    const caja = li.querySelector(".revit-visor");
+    try {
+      visoresRevit.set(m.id, await R.abrirModelo($(".revit-visor__lienzo", caja), m));
+      $(".revit-visor__estado", caja).remove();
+    } catch (err) {
+      $(".revit-visor__estado", caja).textContent = err.message;
+      $(".revit-visor__lienzo", caja).remove();
+    }
+  });
+
   // WEB-050: ver qué trae un informe de Power BI sin salir de la página. Se descarga con el mismo
   // permiso que abrirlo (storage.rules) y se lee en el navegador con powerbi-lector.js.
   det.addEventListener("click", async (e) => {
@@ -1355,11 +1494,20 @@ async function arrancar() {
   // Si entra otra cuenta sin recargar la página, no se le muestra nada de lo que cargó la anterior.
   if (correoCargado && correoCargado !== yo()) {
     [hojasPorProyecto, seriesPorProyecto, incidenciasPorProyecto, carpetasPorProyecto, docsPorCarpeta, vivosPorCarpeta,
-     filtrosHojas, filtrosInc].forEach((m) => m.clear());
+     modelosPorCarpeta, filtrosHojas, filtrosInc].forEach((m) => m.clear());
     actual = null;
     hojaEditando = null;
   }
   correoCargado = yo();
+  // WEB-057: si se vuelve del inicio de sesión de Autodesk, se cambia el código por la credencial de
+  // esta pestaña y se recuerda qué modelo se quería abrir.
+  if (/[?&]code=/.test(location.search)) {
+    try {
+      const R = await import("./revit-visor.js");
+      const extra = await R.completarInicioAutodesk();
+      if (extra && extra.pid && extra.fid && extra.mid) { revitPendiente = extra; actual = extra.pid; }
+    } catch (err) { estado(err.message, "error"); }
+  }
   estado("Cargando sus proyectos…");
   try {
     [puedeCrear] = await Promise.all([licenciaDePago(), cargar()]);
