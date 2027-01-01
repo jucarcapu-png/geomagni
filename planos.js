@@ -19,6 +19,12 @@ const ROLES = { patrocinador: "Patrocinador", coordinador: "Coordinador", equipo
 // lo que dice el proyecto, pero no se ofrecen al elegir: lo nuevo se reparte con los cuatro de arriba.
 const ROLES_ANTERIORES = { dueno: "Dueño", residente: "Residente", ejecutor: "Ejecutor", disenador: "Diseñador" };
 const nombreRol = (r) => ROLES[r] || ROLES_ANTERIORES[r] || "";
+// Plural en español: «patrocinadores», «diseñadores», «interesados»; «equipo» no cambia.
+const pluralRol = (r) => {
+  const n = nombreRol(r).toLowerCase();
+  if (!n || r === "equipo") return n;
+  return /[aeiouáéíóú]$/.test(n) ? n + "s" : n + "es";
+};
 // WEB-055: la version del modelo de roles del proyecto. Sin campo = 1, que es como nacieron los de antes.
 // Un proyecto v1 sigue admitiendo sus roles de siempre y tambien los nuevos, para poder avanzar; uno v2
 // ya solo admite los cuatro. Aqui nunca se maquilla el rol: se muestra el que esta guardado.
@@ -59,6 +65,19 @@ const MAX_DOC = 100 * 1024 * 1024;
 const SDK_DOC = "https://www.gstatic.com/firebasejs/10.12.2/";
 const BUCKET_DOC = "gs://usuarios-geomagni.firebasestorage.app";
 const FORMATOS_DOC = ".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.csv,.txt";
+// Tipo de cada formato, tal como lo aceptan las reglas de Storage. Algunos navegadores entregan el
+// archivo sin tipo (un .csv en un equipo sin Office, por ejemplo), y «application/octet-stream» lo
+// rechazan las reglas con un error que no dice por qué: se deduce de la extensión.
+const TIPO_POR_EXT = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png",
+  webp: "image/webp", doc: "application/msword", xls: "application/vnd.ms-excel", csv: "text/csv", txt: "text/plain",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
+const TIPO_ADMITIDO = /^(application\/pdf|image\/(jpeg|png|webp)|application\/vnd\.openxmlformats-officedocument\..*|application\/msword|application\/vnd\.ms-excel|text\/csv|text\/plain)$/;
+const tipoDoc = (file) => {
+  if (TIPO_ADMITIDO.test(file.type || "")) return file.type;
+  const ext = (file.name.split(".").pop() || "").toLowerCase();
+  return TIPO_POR_EXT[ext] || file.type || "application/octet-stream";
+};
 const carpetasPorProyecto = new Map();   // pid -> [carpetas]
 const docsPorCarpeta = new Map();        // pid/fid -> [documentos]
 // WEB-054: el registro de interesados del PMI. Quien recibe los avisos del proyecto se guarda en el
@@ -223,7 +242,7 @@ function pintarDetalle() {
       // WEB-051: la lista de interesados sale de los propios roles; no se lleva aparte.
       const cuenta = {};
       (p.correos || []).forEach((c) => { const r = rolDe(p, c); cuenta[r] = (cuenta[r] || 0) + 1; });
-      const partes = Object.keys(cuenta).map((r) => `${cuenta[r]} ${nombreRol(r).toLowerCase()}${cuenta[r] > 1 && r !== "equipo" ? "s" : ""}`);
+      const partes = Object.keys(cuenta).map((r) => `${cuenta[r]} ${cuenta[r] > 1 ? pluralRol(r) : nombreRol(r).toLowerCase()}`);
       return "Registro de interesados: " + esc(partes.join(" · "));
     })()}${admin && !p.coordinador ? " · Aún no hay coordinador: désele ese rol a alguien para que reparta el acceso." : ""}</p>
     <p class="planos-meta planos-registro">
@@ -630,14 +649,20 @@ function pintarAvance(pid) {
     const d = docsPorCarpeta.get(pid + "/" + c.id);
     return d === undefined ? n : n + d.length;
   }, 0);
+  // Abierta o En curso, igual que la cuenta de pendientes de la lista de incidencias. Los estados se
+  // guardan con mayúscula inicial («Cerrada», «Resuelta»): compararlos en minúscula los contaba todos.
   const abiertas = incidencias === undefined ? null
-    : incidencias.filter((i) => (i.estado || "abierta") !== "cerrada").length;
+    : incidencias.filter((i) => !i.estado || i.estado === "Abierta" || i.estado === "En curso").length;
+  // Quien reparte el acceso ve todas las carpetas, no solo las que le abrieron.
+  const p = proyectos.find((x) => x.id === pid);
+  const todasLasCarpetas = !!(p && reparteAcceso(p));
   const dato = (v, uno, varios) => v === null || v === undefined
     ? '<span class="planos-avance__dato"><strong>…</strong> <span>cargando</span></span>'
     : `<span class="planos-avance__dato"><strong>${v}</strong> <span>${v === 1 ? uno : varios}</span></span>`;
   caja.innerHTML = dato(hojas === undefined ? null : hojas.filter((h) => !h.suprimida).length, "hoja de planos", "hojas de planos")
     + dato(abiertas, "incidencia abierta", "incidencias abiertas")
-    + dato(carpetas === undefined ? null : carpetas.length, "carpeta a su nombre", "carpetas a su nombre")
+    + dato(carpetas === undefined ? null : carpetas.length,
+        todasLasCarpetas ? "carpeta" : "carpeta a su nombre", todasLasCarpetas ? "carpetas" : "carpetas a su nombre")
     + dato(carpetas === undefined ? null : docs, "documento", "documentos");
 }
 
@@ -1000,7 +1025,7 @@ function enlazar() {
         .replace(/[^A-Za-z0-9._-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 90) || "documento";
       const ruta = `proyectos/${actual}/carpetas/${fid}/${Date.now()}_${limpio}`;
       const tarea = St.uploadBytesResumable(St.ref(St.getStorage(S.app, BUCKET_DOC), ruta), file,
-        { contentType: file.type || "application/octet-stream" });
+        { contentType: tipoDoc(file) });
       await new Promise((ok, mal) => tarea.on("state_changed",
         (s) => { nota.textContent = "Subiendo… " + Math.round(100 * s.bytesTransferred / (s.totalBytes || 1)) + "%"; }, mal, ok));
       await S.F.addDoc(S.F.collection(S.db, "proyectos", actual, "carpetas", fid, "documentos"), {
@@ -1039,6 +1064,16 @@ function enlazar() {
     b.disabled = true;
     try {
       await S.F.deleteDoc(S.F.doc(S.db, "proyectos", actual, "carpetas", fid, "documentos", did));
+      // El archivo de Storage solo lo puede borrar quien reparte el acceso (storage.rules). Sin esto
+      // quedaba guardado, ocupando espacio, aunque ya no apareciera en la carpeta. Si falla, la ficha
+      // ya se quitó y no se avisa: el archivo huérfano no lo ve nadie.
+      const p = proyectos.find((x) => x.id === actual);
+      if (p && reparteAcceso(p) && d.archivo) {
+        try {
+          const St = await import(SDK_DOC + "firebase-storage.js");
+          await St.deleteObject(St.ref(St.getStorage(S.app, BUCKET_DOC), d.archivo));
+        } catch (e2) { /* el archivo ya no existía o no se pudo borrar */ }
+      }
       docsPorCarpeta.delete(actual + "/" + fid);
       await cargarDocumentos(actual, fid);
     } catch (err) { estado(errorTexto(err), "error"); b.disabled = false; }
@@ -1143,6 +1178,7 @@ function enlazar() {
 }
 
 let enlazado = false;
+let correoCargado = "";
 async function arrancar() {
   if (!S || !usuario || !$("#panelPlanos")) return;
   if (!usuario.emailVerified) {
@@ -1150,6 +1186,18 @@ async function arrancar() {
     estado("Confirme primero su correo desde «Mi cuenta» para usar Planos.", "error");
     return;
   }
+  // Los oyentes se enlazan una sola vez y antes de esperar nada: «geomagni-sesion» y «geomagni-usuario»
+  // pueden llegar seguidos, y si el enlace quedaba después de la espera, dos arranques a la vez lo
+  // hacían dos veces y cada clic se atendía doble (dos confirmaciones, dos guardados).
+  if (!enlazado) { enlazado = true; enlazar(); }
+  // Si entra otra cuenta sin recargar la página, no se le muestra nada de lo que cargó la anterior.
+  if (correoCargado && correoCargado !== yo()) {
+    [hojasPorProyecto, seriesPorProyecto, incidenciasPorProyecto, carpetasPorProyecto, docsPorCarpeta,
+     filtrosHojas, filtrosInc].forEach((m) => m.clear());
+    actual = null;
+    hojaEditando = null;
+  }
+  correoCargado = yo();
   estado("Cargando sus proyectos…");
   try {
     [puedeCrear] = await Promise.all([licenciaDePago(), cargar()]);
@@ -1159,7 +1207,6 @@ async function arrancar() {
   }
   estado("");
   $("#contenidoPlanos").hidden = false;
-  if (!enlazado) { enlazar(); enlazado = true; }
   pintar();
 }
 
