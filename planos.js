@@ -19,6 +19,18 @@ const ROLES = { patrocinador: "Patrocinador", coordinador: "Coordinador", equipo
 // lo que dice el proyecto, pero no se ofrecen al elegir: lo nuevo se reparte con los cuatro de arriba.
 const ROLES_ANTERIORES = { dueno: "Dueño", residente: "Residente", ejecutor: "Ejecutor", disenador: "Diseñador" };
 const nombreRol = (r) => ROLES[r] || ROLES_ANTERIORES[r] || "";
+// WEB-055: la version del modelo de roles del proyecto. Sin campo = 1, que es como nacieron los de antes.
+// Un proyecto v1 sigue admitiendo sus roles de siempre y tambien los nuevos, para poder avanzar; uno v2
+// ya solo admite los cuatro. Aqui nunca se maquilla el rol: se muestra el que esta guardado.
+const versionRoles = (p) => (p && p.versionRoles) || 1;
+const tieneRolAnterior = (p) => Object.values((p && p.roles) || {}).some((r) => ROLES_ANTERIORES[r]);
+const opcionesRol = (p, disponibles, rol) => {
+  const base = opciones(disponibles, rol);
+  if (versionRoles(p) === 2) return base;
+  const antes = Object.keys(ROLES_ANTERIORES)
+    .map((k) => `<option value="${k}"${k === rol ? " selected" : ""}>${ROLES_ANTERIORES[k]}</option>`).join("");
+  return `${base}<optgroup label="Modelo anterior">${antes}</optgroup>`;
+};
 // WEB-051: oficios frecuentes, solo como sugerencia. El cargo se escribe libre: cada proyecto anade el suyo.
 const CARGOS = ["Interventor", "Gerente de proyecto", "Planeador", "Profesional de costos", "Analista HSE",
                 "Comprador", "Residente de obra", "Profesional de ejecución", "Diseñador", "Operario"];
@@ -162,7 +174,7 @@ function pintarDetalle() {
               ? `<select class="planos-funcion" aria-label="Función de ${esc(m.correo)}">${Object.keys(FUNCIONES).filter((k) => admin || k !== "admins").map((k) => `<option value="${k}"${k === m.funcion ? " selected" : ""}>${FUNCIONES[k]}</option>`).join("")}</select>`
               : esc(FUNCIONES[m.funcion])}</td>
             <td>${rolEditable
-              ? `<select class="planos-rol" aria-label="Rol de ${esc(m.correo)}">${opciones(rolesQuePuedeDar, rol)}${ROLES_ANTERIORES[rol] ? `<option value="${rol}" selected>${ROLES_ANTERIORES[rol]}</option>` : ""}</select>`
+              ? `<select class="planos-rol" aria-label="Rol de ${esc(m.correo)}">${opcionesRol(p, rolesQuePuedeDar, rol)}</select>`
               : esc(nombreRol(rol))}</td>
             <td>${datosEditables
               ? `<input class="planos-cargo" type="text" list="cargosSugeridos" maxlength="${MAX_CARGO}" value="${esc(cargoDe(p, m.correo))}" placeholder="Sin cargo" aria-label="Cargo de ${esc(m.correo)}">`
@@ -183,6 +195,11 @@ function pintarDetalle() {
       const partes = Object.keys(cuenta).map((r) => `${cuenta[r]} ${nombreRol(r).toLowerCase()}${cuenta[r] > 1 && r !== "equipo" ? "s" : ""}`);
       return "Registro de interesados: " + esc(partes.join(" · "));
     })()}${admin && !p.coordinador ? " · Aún no hay coordinador: désele ese rol a alguien para que reparta el acceso." : ""}</p>
+    ${versionRoles(p) === 1 ? `<p class="planos-meta planos-modelo">Este proyecto usa el <strong>modelo de roles anterior</strong>, y se sigue usando igual que siempre.${
+      admin ? (tieneRolAnterior(p)
+        ? " Cuando ningún miembro lleve un rol de antes, podrá pasarlo al modelo de ahora."
+        : ` Ya ningún miembro lleva un rol de antes. <button class="boton-texto planos-subir-version" type="button">Pasarlo al modelo de ahora</button>`)
+      : ""}</p>` : ""}
 
     ${reparte ? `
     <p class="planos-meta planos-meta--ayuda">Función, rol y cargo son tres cosas distintas: <a href="permisos.html">así se reparte el acceso</a>.</p>
@@ -554,6 +571,8 @@ async function guardarMiembros(p, cambios) {
   const d = Object.assign({ admins: p.admins || [], editores: p.editores || [], lectores: p.lectores || [],
                             roles: Object.assign({}, p.roles || {}), disciplinas: Object.assign({}, p.disciplinas || {}),
                             cargos: Object.assign({}, p.cargos || {}) }, cambios);
+  // WEB-055: la version solo viaja cuando se esta subiendo de modelo; nunca se reescribe a la baja.
+  if (!("versionRoles" in cambios)) delete d.versionRoles;
   d.correos = [...d.admins, ...d.editores, ...d.lectores];
   // quien ya no es miembro no deja rol, disciplina ni cargo detras: las reglas rechazan los huerfanos
   [d.roles, d.disciplinas, d.cargos].forEach((m) => Object.keys(m).forEach((c) => { if (!d.correos.includes(c)) delete m[c]; }));
@@ -622,7 +641,7 @@ async function crear(form) {
       nombre: nombre.slice(0, 120), descripcion: descripcion.slice(0, 500),
       propietario: usuario.uid, propietarioCorreo: yo(),
       admins: [yo()], editores: [], lectores: [], correos: [yo()],
-      roles: { [yo()]: "patrocinador" }, coordinador: "",
+      roles: { [yo()]: "patrocinador" }, coordinador: "", versionRoles: 2,
       creado: ahora, actualizado: ahora
     });
     actual = ref.id;
@@ -654,6 +673,21 @@ function enlazar() {
   det.addEventListener("click", accionHoja);
   det.addEventListener("click", verHoja);
   det.addEventListener("click", verIncidencia);
+  det.addEventListener("click", async (e) => {
+    if (!e.target.closest(".planos-subir-version")) return;
+    const p = proyectos.find((x) => x.id === actual);
+    if (!p || tieneRolAnterior(p)) return;
+    const b = e.target.closest(".planos-subir-version");
+    b.disabled = true;
+    try {
+      await guardarMiembros(p, { versionRoles: 2 });
+      pintarDetalle();
+    } catch (err) {
+      b.disabled = false;
+      estado(errorTexto(err), "error");
+    }
+  });
+
   det.addEventListener("change", async (e) => {
     const campo = e.target.closest(".planos-rol, .planos-disciplina, .planos-cargo");
     if (campo) {

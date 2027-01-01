@@ -141,6 +141,16 @@ service cloud.firestore {
       }
       function listaCorreos(l) { return l is list && l.size() <= 50; }
       // WEB-046: rol del interesado segun el PMI y disciplina, hermanado con GPI-001 de TRAMA.
+      // WEB-055: la version del modelo de roles vive en el propio proyecto. Ausente = 1, que es como
+      // nacieron los de antes: asi ninguno se toca ni hay que reescribir nada. Los nuevos nacen en 2.
+      // Un proyecto v1 acepta LOS DOS juegos, para que pueda avanzar al estandar nuevo a su ritmo;
+      // uno v2 solo acepta los cuatro nuevos, para que no retroceda. La version solo sube, nunca baja,
+      // y solo la mueve un administrador. Subirla a 2 con un rol anterior dentro queda rechazado aqui
+      // mismo, porque esta funcion valida el documento que se intenta escribir.
+      function versionRoles(d) { return d.get('versionRoles', 1); }
+      function versionRolesValida(d) {
+        return versionRoles(d) is int && versionRoles(d) >= 1 && versionRoles(d) <= 2;
+      }
       // WEB-051: el rol ya no es solo informativo. El coordinador reparte el acceso de su proyecto, y por eso
       // «coordinador» es un CAMPO y no un valor del mapa: un campo no puede tener dos valores, asi que un
       // proyecto no puede acabar con dos coordinadores. El mapa «roles» sigue diciendo quien es cada uno.
@@ -150,9 +160,12 @@ service cloud.firestore {
       function rolesValidos(d) {
         return d.get('roles', {}) is map && d.get('roles', {}).size() <= 50
           && d.get('roles', {}).keys().hasOnly(d.correos)
-          && d.get('roles', {}).values().hasOnly([
-               'patrocinador', 'coordinador', 'equipo', 'interesado',
-               'dueno', 'residente', 'ejecutor', 'disenador'])
+          && versionRolesValida(d)
+          && d.get('roles', {}).values().hasOnly(
+               versionRoles(d) == 2
+                 ? ['patrocinador', 'coordinador', 'equipo', 'interesado']
+                 : ['patrocinador', 'coordinador', 'equipo', 'interesado',
+                    'dueno', 'residente', 'ejecutor', 'disenador'])
           && d.get('disciplinas', {}) is map && d.get('disciplinas', {}).size() <= 50
           && d.get('disciplinas', {}).keys().hasOnly(d.correos)
           && d.get('disciplinas', {}).values().hasOnly(['ninguna', 'arquitectura', 'estructura', 'instalaciones',
@@ -189,13 +202,14 @@ service cloud.firestore {
       allow create: if correoVerificado() && pagoVigente()
         && request.resource.data.keys().hasOnly(['nombre', 'descripcion', 'propietario', 'propietarioCorreo',
                                                   'admins', 'editores', 'lectores', 'correos', 'creado', 'actualizado',
-                                                  'roles', 'disciplinas', 'coordinador', 'cargos'])
+                                                  'roles', 'disciplinas', 'coordinador', 'cargos', 'versionRoles'])
         && texto(request.resource.data.nombre, 120) && request.resource.data.nombre.size() > 1
         && texto(request.resource.data.descripcion, 500)
         && request.resource.data.propietario == request.auth.uid
         && request.resource.data.propietarioCorreo == yo()
         && request.resource.data.admins == [yo()] && request.resource.data.editores == [] && request.resource.data.lectores == []
         && request.resource.data.correos == [yo()]
+        && request.resource.data.get('versionRoles', 2) == 2
         && rolesValidos(request.resource.data)
         && coordinadorValido(request.resource.data) && cargosValidos(request.resource.data)
         && request.resource.data.creado == request.time && request.resource.data.actualizado == request.time;
@@ -212,12 +226,13 @@ service cloud.firestore {
         && rolesValidos(request.resource.data)
         && coordinadorValido(request.resource.data)
         && cargosValidos(request.resource.data)
+        && versionRoles(request.resource.data) >= versionRoles(resource.data)
         && request.resource.data.actualizado == request.time
         && (
              (yo() in resource.data.admins
                && request.resource.data.diff(resource.data).affectedKeys()
                     .hasOnly(['nombre', 'descripcion', 'admins', 'editores', 'lectores', 'correos', 'actualizado',
-                              'roles', 'disciplinas', 'coordinador', 'cargos']))
+                              'roles', 'disciplinas', 'coordinador', 'cargos', 'versionRoles']))
              ||
              (esCoordinador(resource.data)
                && request.resource.data.diff(resource.data).affectedKeys()
