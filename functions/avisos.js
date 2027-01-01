@@ -17,6 +17,10 @@ const { onDocumentCreated, onDocumentWritten, onDocumentUpdated } = require("fir
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const T = require("./avisos-texto");
 
+// La base de datos está en São Paulo (FIREBASE.md): los disparadores de Firestore deben estar en su misma
+// región. Lo demás hereda las opciones globales de costo mínimo fijadas en index.js.
+const REGION_BD = "southamerica-east1";
+
 // Administrador del sitio: el mismo correo que usan firestore.rules (función admin()) y cuenta.js.
 const ADMIN_SITIO = "jucarcapu@gmail.com";
 
@@ -35,7 +39,7 @@ async function encolar(destinos, mensaje, origen) {
 
 // Documento nuevo en una carpeta: avisa a quienes están en esa carpeta (no a todo el proyecto, porque
 // la carpeta decide quién ve qué) y reciben avisos, menos a quien lo subió.
-exports.avisarDocumentoNuevo = onDocumentCreated("proyectos/{pid}/carpetas/{fid}/documentos/{did}", async (ev) => {
+exports.avisarDocumentoNuevo = onDocumentCreated({ document: "proyectos/{pid}/carpetas/{fid}/documentos/{did}", region: REGION_BD }, async (ev) => {
   const doc = ev.data && ev.data.data();
   if (!doc) return;
   const { pid, fid } = ev.params;
@@ -48,7 +52,7 @@ exports.avisarDocumentoNuevo = onDocumentCreated("proyectos/{pid}/carpetas/{fid}
 });
 
 // Incidencia asignada: avisa al responsable cuando lo nombran o cambia, si no es quien la asignó.
-exports.avisarIncidencia = onDocumentWritten("proyectos/{pid}/incidencias/{iid}", async (ev) => {
+exports.avisarIncidencia = onDocumentWritten({ document: "proyectos/{pid}/incidencias/{iid}", region: REGION_BD }, async (ev) => {
   const antes = ev.data && ev.data.before.exists ? ev.data.before.data() : null;
   const despues = ev.data && ev.data.after.exists ? ev.data.after.data() : null;
   if (!despues || !despues.responsable) return;
@@ -65,7 +69,7 @@ exports.avisarIncidencia = onDocumentWritten("proyectos/{pid}/incidencias/{iid}"
 
 // Invitación: a quien entra al proyecto se le avisa una vez, aunque todavía no tenga cuenta. No mira
 // la casilla de avisos, porque la persona aún no ha podido decidir nada: es el aviso de que existe.
-exports.avisarInvitacion = onDocumentUpdated("proyectos/{pid}", async (ev) => {
+exports.avisarInvitacion = onDocumentUpdated({ document: "proyectos/{pid}", region: REGION_BD }, async (ev) => {
   const antes = ev.data.before.data(), despues = ev.data.after.data();
   const nuevos = T.nuevosMiembros(antes, despues);
   if (!nuevos.length) return;

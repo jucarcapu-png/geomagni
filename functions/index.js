@@ -9,6 +9,15 @@
 //
 // Publicación: ver FIREBASE.md, sección «Pagos».
 
+// Costo mínimo (Juan, 01/01/2027: «reducir la gran mayoría de los costos»): sin instancias encendidas
+// cuando no hay uso (minInstances 0, por defecto), memoria mínima, CPU fraccionada de primera
+// generación (la más barata) y un tope de instancias para que un error o un abuso no escale el gasto.
+// Las funciones que se llaman desde el navegador o desde Wompi quedan en us-central1 (Nivel 1 de precios,
+// la región que ya tiene registrada Wompi); las que reaccionan a Firestore van en la región de la base
+// (ver avisos.js), porque su disparador debe estar donde está la base de datos.
+const { setGlobalOptions } = require("firebase-functions/v2");
+setGlobalOptions({ region: "us-central1", memory: "256MiB", cpu: "gcf_gen1", minInstances: 0, maxInstances: 5 });
+
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, Timestamp, FieldValue } = require("firebase-admin/firestore");
 const logger = require("firebase-functions/logger");
