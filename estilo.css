@@ -177,7 +177,7 @@ h3 { letter-spacing: -.012em; }
 @media (max-width: 860px) {
   .planos-miembros tr { grid-template-columns: 1fr 1fr; }
   .planos-miembros td { min-width: 0; }
-  .planos-miembros select { width: 100%; max-width: 100%; }
+  .planos-miembros select, .planos-miembros input { width: 100%; max-width: 100%; }
   .planos-miembros td:last-child { grid-column: 1 / -1; justify-self: start; }
 }
 

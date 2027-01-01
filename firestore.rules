@@ -141,16 +141,43 @@ service cloud.firestore {
       }
       function listaCorreos(l) { return l is list && l.size() <= 50; }
       // WEB-046: rol del interesado segun el PMI y disciplina, hermanado con GPI-001 de TRAMA.
-      // Son informativos: quien puede hacer que lo siguen diciendo admins/editores/lectores.
+      // WEB-051: el rol ya no es solo informativo. El coordinador reparte el acceso de su proyecto, y por eso
+      // «coordinador» es un CAMPO y no un valor del mapa: un campo no puede tener dos valores, asi que un
+      // proyecto no puede acabar con dos coordinadores. El mapa «roles» sigue diciendo quien es cada uno.
+      // WEB-055: mientras conviven los dos juegos de roles se aceptan AMBOS. Quitar los anteriores aqui
+      // bloquearia cualquier cambio en los proyectos que ya los guardaron, porque este mapa se valida en
+      // cada actualizacion: nadie podria ni invitar a un miembro. La migracion va en WEB-055.
       function rolesValidos(d) {
         return d.get('roles', {}) is map && d.get('roles', {}).size() <= 50
           && d.get('roles', {}).keys().hasOnly(d.correos)
-          && d.get('roles', {}).values().hasOnly(['dueno', 'coordinador', 'residente', 'ejecutor', 'disenador'])
+          && d.get('roles', {}).values().hasOnly([
+               'patrocinador', 'coordinador', 'equipo', 'interesado',
+               'dueno', 'residente', 'ejecutor', 'disenador'])
           && d.get('disciplinas', {}) is map && d.get('disciplinas', {}).size() <= 50
           && d.get('disciplinas', {}).keys().hasOnly(d.correos)
           && d.get('disciplinas', {}).values().hasOnly(['ninguna', 'arquitectura', 'estructura', 'instalaciones',
                'sanitaria', 'electrica', 'hvac', 'voz_datos', 'contra_incendio', 'gas', 'agua_potable']);
       }
+      // WEB-051: un solo coordinador, que ademas tiene que ser miembro y llevar ese rol, para que el panel
+      // y los permisos digan lo mismo. Vacio = el proyecto todavia no tiene coordinador.
+      // Un «coordinador» suelto en el mapa de otro miembro es solo una etiqueta heredada: no da permisos,
+      // porque quien manda es este campo.
+      function coordinadorValido(d) {
+        return d.get('coordinador', '') is string && d.get('coordinador', '').size() <= 120
+          && (d.get('coordinador', '') == ''
+              || (d.get('coordinador', '') in d.correos
+                  && d.get('roles', {}).get(d.get('coordinador', ''), '') == 'coordinador'));
+      }
+      // WEB-051: el cargo es el oficio real (interventor, planeador, costos, HSE, comprador, operario...).
+      // Se escribe libre para que cada proyecto anada el suyo sin tocar reglas, y no manda en los permisos.
+      // Limite: aqui se acota a quien es miembro y a 50 entradas; la longitud de cada cargo la recorta la
+      // pagina y el tope duro es el tamano del documento. Las reglas no pueden medir el texto de un mapa.
+      function cargosValidos(d) {
+        return d.get('cargos', {}) is map && d.get('cargos', {}).size() <= 50
+          && d.get('cargos', {}).keys().hasOnly(d.correos);
+      }
+      // WEB-051: quien reparte el acceso de este proyecto sin ser administrador.
+      function esCoordinador(d) { return d.get('coordinador', '') == yo(); }
       function miembrosValidos(d) {
         return listaCorreos(d.admins) && listaCorreos(d.editores) && listaCorreos(d.lectores) && listaCorreos(d.correos)
           && d.correos.size() == d.admins.size() + d.editores.size() + d.lectores.size()
@@ -162,7 +189,7 @@ service cloud.firestore {
       allow create: if correoVerificado() && pagoVigente()
         && request.resource.data.keys().hasOnly(['nombre', 'descripcion', 'propietario', 'propietarioCorreo',
                                                   'admins', 'editores', 'lectores', 'correos', 'creado', 'actualizado',
-                                                  'roles', 'disciplinas'])
+                                                  'roles', 'disciplinas', 'coordinador', 'cargos'])
         && texto(request.resource.data.nombre, 120) && request.resource.data.nombre.size() > 1
         && texto(request.resource.data.descripcion, 500)
         && request.resource.data.propietario == request.auth.uid
@@ -170,16 +197,32 @@ service cloud.firestore {
         && request.resource.data.admins == [yo()] && request.resource.data.editores == [] && request.resource.data.lectores == []
         && request.resource.data.correos == [yo()]
         && rolesValidos(request.resource.data)
+        && coordinadorValido(request.resource.data) && cargosValidos(request.resource.data)
         && request.resource.data.creado == request.time && request.resource.data.actualizado == request.time;
-      allow update: if correoVerificado() && yo() in resource.data.admins
-        && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['nombre', 'descripcion', 'admins', 'editores', 'lectores', 'correos', 'actualizado',
-                       'roles', 'disciplinas'])
+      // WEB-051: quien da acceso a quien.
+      //   - El administrador hace de todo, incluido nombrar al coordinador del proyecto.
+      //   - El coordinador reparte el acceso del equipo y de los interesados, y nada mas: no toca «admins»
+      //     (asi no puede quitar administradores ni ascender a nadie), ni «coordinador» (no se nombra a si
+      //     mismo ni a otro), ni el nombre del proyecto. No puede tocar otro proyecto porque su permiso sale
+      //     del campo «coordinador» de ESTE documento.
+      allow update: if correoVerificado()
         && texto(request.resource.data.nombre, 120) && request.resource.data.nombre.size() > 1
         && texto(request.resource.data.descripcion, 500)
         && miembrosValidos(request.resource.data)
         && rolesValidos(request.resource.data)
-        && request.resource.data.actualizado == request.time;
+        && coordinadorValido(request.resource.data)
+        && cargosValidos(request.resource.data)
+        && request.resource.data.actualizado == request.time
+        && (
+             (yo() in resource.data.admins
+               && request.resource.data.diff(resource.data).affectedKeys()
+                    .hasOnly(['nombre', 'descripcion', 'admins', 'editores', 'lectores', 'correos', 'actualizado',
+                              'roles', 'disciplinas', 'coordinador', 'cargos']))
+             ||
+             (esCoordinador(resource.data)
+               && request.resource.data.diff(resource.data).affectedKeys()
+                    .hasOnly(['editores', 'lectores', 'correos', 'actualizado', 'roles', 'disciplinas', 'cargos']))
+           );
       allow delete: if correoVerificado() && resource.data.propietario == request.auth.uid;
 
       // WEB-036: conjuntos de versiones (una subida con nombre y fecha) y sus hojas.

@@ -10,16 +10,26 @@ const esc = (t) => String(t || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_MIEMBROS = 50;
 const FUNCIONES = { admins: "Administrador", editores: "Editor", lectores: "Lector" };
-// WEB-046: rol del interesado segun el PMI y disciplina, hermanados con GPI-001 de TRAMA.
-// Dicen quien es cada uno en el proyecto; lo que puede hacer lo sigue diciendo su funcion.
-const ROLES = { dueno: "Dueño", coordinador: "Coordinador", residente: "Residente",
-                ejecutor: "Ejecutor", disenador: "Diseñador" };
+// WEB-046/WEB-051: rol del interesado segun el PMI, hermanado con GPI-001 de TRAMA.
+// El rol dice quien es cada uno; el CARGO, su oficio real. Desde WEB-051 el rol de coordinador si manda:
+// esa persona reparte el acceso del proyecto. Nombrar coordinador es ponerle ese rol, y solo puede el
+// administrador; la pagina mantiene el campo «coordinador» del proyecto en sintonia con el rol.
+const ROLES = { patrocinador: "Patrocinador", coordinador: "Coordinador", equipo: "Equipo", interesado: "Interesado" };
+// WEB-055: roles de antes, que siguen guardados en proyectos ya creados. Se muestran para no mentir sobre
+// lo que dice el proyecto, pero no se ofrecen al elegir: lo nuevo se reparte con los cuatro de arriba.
+const ROLES_ANTERIORES = { dueno: "Dueño", residente: "Residente", ejecutor: "Ejecutor", disenador: "Diseñador" };
+const nombreRol = (r) => ROLES[r] || ROLES_ANTERIORES[r] || "";
+// WEB-051: oficios frecuentes, solo como sugerencia. El cargo se escribe libre: cada proyecto anade el suyo.
+const CARGOS = ["Interventor", "Gerente de proyecto", "Planeador", "Profesional de costos", "Analista HSE",
+                "Comprador", "Residente de obra", "Profesional de ejecución", "Diseñador", "Operario"];
+const MAX_CARGO = 60;
 const DISCIPLINAS = { ninguna: "Sin disciplina", arquitectura: "Arquitectura", estructura: "Estructura",
                       instalaciones: "Instalaciones", sanitaria: "Sanitaria", electrica: "Eléctrica",
                       hvac: "HVAC", voz_datos: "Voz y datos", contra_incendio: "Contra incendio",
                       gas: "Gas", agua_potable: "Agua potable" };
-const rolDe = (p, correo) => (p.roles || {})[correo] || (correo === p.propietarioCorreo ? "dueno" : "ejecutor");
+const rolDe = (p, correo) => (p.roles || {})[correo] || (correo === p.propietarioCorreo ? "patrocinador" : "equipo");
 const discDe = (p, correo) => (p.disciplinas || {})[correo] || "ninguna";
+const cargoDe = (p, correo) => (p.cargos || {})[correo] || "";
 const opciones = (cat, sel) => Object.keys(cat).map((k) =>
   `<option value="${k}"${k === sel ? " selected" : ""}>${cat[k]}</option>`).join("");
 const DESCRIPCION_FUNCION = {
@@ -37,6 +47,9 @@ let puedeCrear = false;
 const yo = () => (usuario && usuario.email ? usuario.email.toLowerCase() : "");
 const funcionDe = (p, correo) => Object.keys(FUNCIONES).find((k) => (p[k] || []).includes(correo)) || null;
 const soyAdmin = (p) => (p.admins || []).includes(yo());
+// WEB-051: el coordinador del proyecto reparte el acceso sin ser administrador. Uno por proyecto.
+const soyCoordinador = (p) => (p.coordinador || "") === yo();
+const reparteAcceso = (p) => soyAdmin(p) || soyCoordinador(p);
 const puedeSubir = (p) => soyAdmin(p) || (p.editores || []).includes(yo());
 const naturales = (a, b) => String(a).localeCompare(String(b), "es", { numeric: true, sensitivity: "base" });
 const fecha = (t) => (t && t.toDate ? t.toDate() : t ? new Date(t) : null);
@@ -99,6 +112,7 @@ function pintarDetalle() {
     return;
   }
   const admin = soyAdmin(p);
+  const reparte = reparteAcceso(p);          // WEB-051: administrador o coordinador
   const propio = p.propietario === usuario.uid;
   const miembros = Object.keys(FUNCIONES).flatMap((k) => (p[k] || []).map((c) => ({ correo: c, funcion: k })));
   const creado = fecha(p.creado);
@@ -108,7 +122,7 @@ function pintarDetalle() {
         <p class="planos-etiqueta">Proyecto</p>
         <h2>${esc(p.nombre)}</h2>
         ${p.descripcion ? `<p class="planos-descripcion">${esc(p.descripcion)}</p>` : ""}
-        <p class="planos-meta">Creado por ${esc(p.propietarioCorreo)}${creado ? " el " + creado.toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" }) : ""} · Su función: <strong>${esc(FUNCIONES[funcionDe(p, yo())] || "")}</strong></p>
+        <p class="planos-meta">Creado por ${esc(p.propietarioCorreo)}${creado ? " el " + creado.toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" }) : ""} · Su función: <strong>${esc(FUNCIONES[funcionDe(p, yo())] || "")}</strong> · Su rol: <strong>${esc(nombreRol(rolDe(p, yo())))}</strong>${p.coordinador ? ` · Coordina <strong>${esc(p.coordinador)}</strong>` : ""}</p>
       </div>
       ${admin ? '<button class="boton boton--contorno-oscuro planos-renombrar" type="button">Cambiar nombre</button>' : ""}
     </div>
@@ -129,28 +143,47 @@ function pintarDetalle() {
     <h3 class="planos-subtitulo">Miembros <span>(${miembros.length} de ${MAX_MIEMBROS})</span></h3>
     <div class="tabla-envoltura">
       <table class="tabla tabla--admin planos-miembros">
-        <thead><tr><th>Correo</th><th>Función</th><th>Rol (PMI)</th><th>Disciplina</th>${admin ? "<th></th>" : ""}</tr></thead>
+        <thead><tr><th>Correo</th><th>Función</th><th>Rol (PMI)</th><th>Cargo</th><th>Disciplina</th>${reparte ? "<th></th>" : ""}</tr></thead>
         <tbody>${miembros.map((m) => {
           const esProp = m.correo === p.propietarioCorreo;
-          const editable = admin && !esProp;
+          const rol = rolDe(p, m.correo);
+          // El administrador cambia funciones y quita a cualquiera menos al propietario. El coordinador
+          // reparte el acceso del resto, pero no toca a los administradores ni su propia fila.
+          const editable = (admin && !esProp) || (soyCoordinador(p) && !esProp && m.funcion !== "admins" && m.correo !== yo());
+          // El propietario no puede cambiarse la funcion ni el rol, pero si ponerse cargo y disciplina.
+          const datosEditables = editable || (admin && esProp);
+          // Solo el administrador nombra coordinador, y por eso solo el ve esa opcion.
+          const rolesQuePuedeDar = admin ? ROLES : { patrocinador: ROLES.patrocinador, equipo: ROLES.equipo, interesado: ROLES.interesado };
+          const rolEditable = editable && (admin || rol !== "coordinador");
           return `<tr data-correo="${esc(m.correo)}">
-            <td>${esc(m.correo)}${m.correo === yo() ? " <small>(usted)</small>" : ""}${esProp ? ' <span class="insignia insignia--morada">Propietario</span>' : ""}</td>
+            <td>${esc(m.correo)}${m.correo === yo() ? " <small>(usted)</small>" : ""}${esProp ? ' <span class="insignia insignia--morada">Propietario</span>' : ""}${rol === "coordinador" ? ' <span class="insignia insignia--naranja">Coordina</span>' : ""}</td>
             <td>${editable
-              ? `<select class="planos-funcion" aria-label="Función de ${esc(m.correo)}">${Object.keys(FUNCIONES).map((k) => `<option value="${k}"${k === m.funcion ? " selected" : ""}>${FUNCIONES[k]}</option>`).join("")}</select>`
+              ? `<select class="planos-funcion" aria-label="Función de ${esc(m.correo)}">${Object.keys(FUNCIONES).filter((k) => admin || k !== "admins").map((k) => `<option value="${k}"${k === m.funcion ? " selected" : ""}>${FUNCIONES[k]}</option>`).join("")}</select>`
               : esc(FUNCIONES[m.funcion])}</td>
-            <td>${admin
-              ? `<select class="planos-rol" aria-label="Rol de ${esc(m.correo)}">${opciones(ROLES, rolDe(p, m.correo))}</select>`
-              : esc(ROLES[rolDe(p, m.correo)] || "")}</td>
-            <td>${admin
+            <td>${rolEditable
+              ? `<select class="planos-rol" aria-label="Rol de ${esc(m.correo)}">${opciones(rolesQuePuedeDar, rol)}${ROLES_ANTERIORES[rol] ? `<option value="${rol}" selected>${ROLES_ANTERIORES[rol]}</option>` : ""}</select>`
+              : esc(nombreRol(rol))}</td>
+            <td>${datosEditables
+              ? `<input class="planos-cargo" type="text" list="cargosSugeridos" maxlength="${MAX_CARGO}" value="${esc(cargoDe(p, m.correo))}" placeholder="Sin cargo" aria-label="Cargo de ${esc(m.correo)}">`
+              : esc(cargoDe(p, m.correo))}</td>
+            <td>${datosEditables
               ? `<select class="planos-disciplina" aria-label="Disciplina de ${esc(m.correo)}">${opciones(DISCIPLINAS, discDe(p, m.correo))}</select>`
               : esc(DISCIPLINAS[discDe(p, m.correo)] || "")}</td>
-            ${admin ? `<td>${editable ? '<button class="boton-texto planos-quitar" type="button">Quitar</button>' : ""}</td>` : ""}
+            ${reparte ? `<td>${editable ? '<button class="boton-texto planos-quitar" type="button">Quitar</button>' : ""}</td>` : ""}
           </tr>`;
         }).join("")}</tbody>
       </table>
     </div>
+    <datalist id="cargosSugeridos">${CARGOS.map((c) => `<option value="${esc(c)}">`).join("")}</datalist>
+    <p class="planos-meta">${(() => {
+      // WEB-051: la lista de interesados sale de los propios roles; no se lleva aparte.
+      const cuenta = {};
+      (p.correos || []).forEach((c) => { const r = rolDe(p, c); cuenta[r] = (cuenta[r] || 0) + 1; });
+      const partes = Object.keys(cuenta).map((r) => `${cuenta[r]} ${nombreRol(r).toLowerCase()}${cuenta[r] > 1 && r !== "equipo" ? "s" : ""}`);
+      return "Registro de interesados: " + esc(partes.join(" · "));
+    })()}${admin && !p.coordinador ? " · Aún no hay coordinador: désele ese rol a alguien para que reparta el acceso." : ""}</p>
 
-    ${admin ? `
+    ${reparte ? `
     <form class="formulario planos-invitar" id="formInvitar" novalidate>
       <h3>Invitar a un miembro</h3>
       <div class="planos-fila">
@@ -158,7 +191,9 @@ function pintarDetalle() {
         <div class="campo"><label for="invFuncion">Función</label>
           <select id="invFuncion" name="funcion">${Object.keys(FUNCIONES).map((k) => `<option value="${k}"${k === "lectores" ? " selected" : ""}>${FUNCIONES[k]} · ${DESCRIPCION_FUNCION[k]}</option>`).join("")}</select></div>
         <div class="campo"><label for="invRol">Rol en el proyecto</label>
-          <select id="invRol" name="rol">${opciones(ROLES, "ejecutor")}</select></div>
+          <select id="invRol" name="rol">${opciones(admin ? ROLES : { patrocinador: ROLES.patrocinador, equipo: ROLES.equipo, interesado: ROLES.interesado }, "interesado")}</select></div>
+        <div class="campo"><label for="invCargo">Cargo (opcional)</label>
+          <input id="invCargo" name="cargo" type="text" list="cargosSugeridos" maxlength="${MAX_CARGO}" placeholder="Interventor, planeador…"></div>
         <div class="campo"><label for="invDisciplina">Disciplina</label>
           <select id="invDisciplina" name="disciplina">${opciones(DISCIPLINAS, "ninguna")}</select></div>
         <button class="boton boton--morado" type="submit">Invitar</button>
@@ -511,14 +546,21 @@ function pintar() {
   $("#avisoSinPlan").hidden = puedeCrear;
 }
 
-// Guarda las listas de miembros de un proyecto (solo administradores; las reglas lo comprueban).
+// Guarda las listas de miembros de un proyecto. Quien puede hacerlo lo dicen las reglas: el administrador
+// todo, y el coordinador el acceso del equipo y de los interesados (WEB-051).
 async function guardarMiembros(p, cambios) {
   const d = Object.assign({ admins: p.admins || [], editores: p.editores || [], lectores: p.lectores || [],
-                            roles: Object.assign({}, p.roles || {}), disciplinas: Object.assign({}, p.disciplinas || {}) }, cambios);
+                            roles: Object.assign({}, p.roles || {}), disciplinas: Object.assign({}, p.disciplinas || {}),
+                            cargos: Object.assign({}, p.cargos || {}) }, cambios);
   d.correos = [...d.admins, ...d.editores, ...d.lectores];
-  // un rol o una disciplina de alguien que ya no es miembro no se guarda
-  Object.keys(d.roles).forEach((c) => { if (!d.correos.includes(c)) delete d.roles[c]; });
-  Object.keys(d.disciplinas).forEach((c) => { if (!d.correos.includes(c)) delete d.disciplinas[c]; });
+  // quien ya no es miembro no deja rol, disciplina ni cargo detras: las reglas rechazan los huerfanos
+  [d.roles, d.disciplinas, d.cargos].forEach((m) => Object.keys(m).forEach((c) => { if (!d.correos.includes(c)) delete m[c]; }));
+  // WEB-051: el coordinador tiene que seguir siendo miembro y llevar ese rol. Si deja de cumplirlo, el
+  // proyecto se queda sin coordinador en el mismo guardado; si no, las reglas rechazarian el cambio entero.
+  if ("coordinador" in cambios || p.coordinador) {
+    const c = ("coordinador" in cambios ? cambios.coordinador : p.coordinador) || "";
+    d.coordinador = c && d.correos.includes(c) && d.roles[c] === "coordinador" ? c : "";
+  }
   const datos = Object.assign({}, d, { actualizado: S.F.serverTimestamp() });
   await S.F.updateDoc(S.F.doc(S.db, "proyectos", p.id), datos);
   Object.assign(p, d);
@@ -535,8 +577,9 @@ async function invitar(form) {
   const nota = $(".formulario__nota", form);
   const correo = form.correo.value.trim().toLowerCase();
   const funcion = form.funcion.value;
-  const rol = form.rol ? form.rol.value : "ejecutor";
+  const rol = form.rol ? form.rol.value : "equipo";
   const disciplina = form.disciplina ? form.disciplina.value : "ninguna";
+  const cargo = form.cargo ? form.cargo.value.trim().slice(0, MAX_CARGO) : "";
   if (!CORREO.test(correo)) { nota.textContent = "Escriba un correo válido."; nota.className = "formulario__nota error"; form.correo.focus(); return; }
   if ((p.correos || []).includes(correo)) { nota.textContent = "Esa persona ya es miembro del proyecto."; nota.className = "formulario__nota error"; return; }
   if ((p.correos || []).length >= MAX_MIEMBROS) { nota.textContent = "El proyecto ya tiene el máximo de " + MAX_MIEMBROS + " miembros."; nota.className = "formulario__nota error"; return; }
@@ -546,6 +589,14 @@ async function invitar(form) {
     c[funcion] = [...c[funcion], correo];
     c.roles = Object.assign({}, p.roles || {}, { [correo]: rol });
     c.disciplinas = Object.assign({}, p.disciplinas || {}, { [correo]: disciplina });
+    c.cargos = Object.assign({}, p.cargos || {});
+    if (cargo) c.cargos[correo] = cargo; else delete c.cargos[correo];
+    // invitar como coordinador nombra coordinador: el anterior pasa a equipo (uno por proyecto)
+    if (rol === "coordinador") {
+      const antes = p.coordinador || "";
+      if (antes && antes !== correo) c.roles[antes] = "equipo";
+      c.coordinador = correo;
+    }
     await guardarMiembros(p, c);
     pintar();
     const n = $("#formInvitar .formulario__nota");
@@ -569,6 +620,7 @@ async function crear(form) {
       nombre: nombre.slice(0, 120), descripcion: descripcion.slice(0, 500),
       propietario: usuario.uid, propietarioCorreo: yo(),
       admins: [yo()], editores: [], lectores: [], correos: [yo()],
+      roles: { [yo()]: "patrocinador" }, coordinador: "",
       creado: ahora, actualizado: ahora
     });
     actual = ref.id;
@@ -601,17 +653,42 @@ function enlazar() {
   det.addEventListener("click", verHoja);
   det.addEventListener("click", verIncidencia);
   det.addEventListener("change", async (e) => {
-    const campo = e.target.closest(".planos-rol, .planos-disciplina");
+    const campo = e.target.closest(".planos-rol, .planos-disciplina, .planos-cargo");
     if (campo) {
       const p = proyectos.find((x) => x.id === actual);
       const correo = campo.closest("tr").dataset.correo;
       const esRol = campo.classList.contains("planos-rol");
-      const mapa = Object.assign({}, (esRol ? p.roles : p.disciplinas) || {});
-      mapa[correo] = campo.value;
+      const esCargo = campo.classList.contains("planos-cargo");
+      const cambios = {};
+      if (esCargo) {
+        const cargos = Object.assign({}, p.cargos || {});
+        const valor = campo.value.trim().slice(0, MAX_CARGO);
+        if (valor) cargos[correo] = valor; else delete cargos[correo];
+        cambios.cargos = cargos;
+      } else if (esRol) {
+        const roles = Object.assign({}, p.roles || {});
+        roles[correo] = campo.value;
+        // WEB-051: un solo coordinador. Darle el rol a alguien releva al anterior; quitarselo al que
+        // coordina deja el proyecto sin coordinador, y ambas cosas van en el mismo guardado.
+        const antes = p.coordinador || "";
+        if (campo.value === "coordinador") {
+          if (antes && antes !== correo) roles[antes] = "equipo";
+          cambios.coordinador = correo;
+        } else if (antes === correo) {
+          cambios.coordinador = "";
+        }
+        cambios.roles = roles;
+      } else {
+        const disciplinas = Object.assign({}, p.disciplinas || {});
+        disciplinas[correo] = campo.value;
+        cambios.disciplinas = disciplinas;
+      }
       campo.disabled = true;
       try {
-        await guardarMiembros(p, esRol ? { roles: mapa } : { disciplinas: mapa });
-        estado(`${correo}: ${esRol ? ROLES[campo.value] : DISCIPLINAS[campo.value]}.`, "ok");
+        await guardarMiembros(p, cambios);
+        estado(esCargo ? `${correo}: ${campo.value.trim() || "sin cargo"}.`
+             : esRol ? `${correo}: ${nombreRol(campo.value)}.`
+             : `${correo}: ${DISCIPLINAS[campo.value]}.`, "ok");
         pintar();
       } catch (err) { estado(errorTexto(err), "error"); pintar(); }
       return;

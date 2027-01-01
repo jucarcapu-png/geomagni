@@ -228,7 +228,9 @@
 .planos-pendiente p { margin: 4px 0 0; font-size: .92rem; color: var(--gris-600); }
 .planos-subtitulo { margin: 0 0 10px; font-size: 1.05rem; }
 .planos-subtitulo span { font-weight: 400; color: var(--gris-600); font-size: .9rem; }
-.planos-miembros select { padding: 6px 8px; border: 1px solid var(--gris-200); border-radius: 8px; font: inherit; }
+.planos-miembros select, .planos-miembros input { padding: 6px 8px; border: 1px solid var(--gris-200); border-radius: 8px; font: inherit; }
+/* WEB-051: el cargo es texto libre; en el escritorio no debe estirar la tabla. */
+.planos-miembros input { width: 100%; max-width: 15ch; }
 .planos-invitar { margin-top: 22px; padding: 20px; }
 .planos-fila { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; }
 .planos-fila .campo { margin-bottom: 0; }
