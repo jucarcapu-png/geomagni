@@ -160,3 +160,7 @@ exports.avisoWompi = onRequest({ secrets: [WOMPI_EVENTOS] }, async (req, res) =>
 });
 
 // resolverPedido no se exporta: Firebase solo publica funciones con disparador.
+
+// ---------------------------------------------------------------- Avisos por correo y cuentas
+// WEB-054 (avisos), WEB-053 (bloquear y eliminar cuentas) y WEB-056 (cerrar sesiones). Ver avisos.js.
+Object.assign(exports, require("./avisos"));

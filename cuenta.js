@@ -73,6 +73,18 @@ const ERRORES = {
   "permission-denied": "La solicitud no cumple las condiciones de la licencia."
 };
 const mensajeError = (e) => ERRORES[e && e.code] || "No fue posible completar la operación. Inténtelo de nuevo.";
+// Las funciones de avisos y cuentas (functions/avisos.js) solo existen cuando se publican, y eso exige
+// la facturación activa. Mientras tanto Firebase responde «no encontrada» o «interna».
+const mensajeFuncion = (e) => {
+  const c = String((e && e.code) || "");
+  if (/not-found|internal|unavailable/.test(c)) return "Esta acción todavía no está activa: falta publicar las funciones, que exigen la facturación de Google Cloud.";
+  if (/permission-denied/.test(c)) return "No tiene permiso para esta acción.";
+  return (e && e.message) || mensajeError(e);
+};
+async function llamarFuncion(nombre, datos) {
+  const Fn = await import(SDK + "firebase-functions.js");
+  return (await Fn.httpsCallable(Fn.getFunctions(sesion.app), nombre)(datos)).data;
+}
 
 function avisar(form, texto, clase) {
   const n = $(".formulario__nota", form) || $("#estadoCuenta");
@@ -213,6 +225,7 @@ async function iniciar() {
   // Cada quien decide desde que aparatos quiere ver su informacion. El codigo de seis cifras se
   // escribe en el aparato; hasta que su dueño lo confirma aqui, el dispositivo queda pendiente.
   // El QR y el enlace por correo no estan: el correo exige facturacion y el QR, otra libreria.
+  // Cerrar sesiones va por la funcion cerrarSesiones (functions/avisos.js).
   const TIPOS_DISP = { computador: "Computador", celular: "Celular", tableta: "Tableta" };
   async function pintarDispositivos(uid) {
     const caja = $("#listaDispositivos");
@@ -229,6 +242,9 @@ async function iniciar() {
             <button class="boton-texto disp-quitar" data-id="${esc(d.id)}" type="button">Retirar</button>
           </span></li>`).join("")}</ul>`
         : "<p>Todavía no ha autorizado ningún dispositivo.</p>";
+      // WEB-056: Firebase no cierra la sesión de un solo aparato; esta orden las cierra todas.
+      caja.insertAdjacentHTML("beforeend", `<p class="ayuda"><button class="boton-texto disp-cerrar-todo" type="button">Cerrar la sesión en todos sus dispositivos</button>
+        · Por seguridad se cierran todas a la vez, incluida esta; vuelva a ingresar después.</p>`);
     } catch (err) { caja.innerHTML = "<p>No se pudieron leer sus dispositivos.</p>"; }
   }
 
@@ -255,10 +271,20 @@ async function iniciar() {
   }
   const cajaDisp = $("#listaDispositivos");
   if (cajaDisp) cajaDisp.addEventListener("click", async (e) => {
-    const b = e.target.closest(".disp-confirmar, .disp-quitar");
+    const b = e.target.closest(".disp-confirmar, .disp-quitar, .disp-cerrar-todo");
     if (!b) return;
     const user = auth.currentUser;
     if (!user) return;
+    if (b.classList.contains("disp-cerrar-todo")) {
+      if (!confirm("¿Cerrar la sesión en todos sus dispositivos? También se cerrará aquí y tendrá que volver a ingresar. Las sesiones abiertas en otros aparatos terminan a más tardar en una hora.")) return;
+      b.disabled = true;
+      try {
+        await llamarFuncion("cerrarSesiones", {});
+        await A.signOut(auth);
+        location.href = "cuenta.html";
+      } catch (err) { b.disabled = false; alert(mensajeFuncion(err)); }
+      return;
+    }
     const ref = F.doc(db, "usuarios", user.uid, "dispositivos", b.dataset.id);
     b.disabled = true;
     try {
@@ -569,7 +595,7 @@ async function iniciar() {
             const tipo = !l ? "Sin licencia" : l.tipo === "pago" ? "Plan " + nombrePlan(l.plan) : l.tipo === "estudiante" ? "Estudiantil" : "Prueba";
             const nEq = e && e.huellas ? e.huellas.split(";").length : 0;
             const sugerida = new Date(Math.max(hoy, v || 0) + 30 * 86400000).toISOString().slice(0, 10);
-            return `<tr><td><strong>${esc(u.nombre)}</strong><br><small>${esc(u.correo)} · ${esc(u.ciudad)}, ${esc(u.pais)} · ${fecha(u.creado)}</small></td>
+            return `<tr><td><strong>${esc(u.nombre)}</strong>${u.bloqueado && !u.eliminado ? ' <span class="insignia insignia--naranja">Bloqueada</span>' : ""}<br><small>${esc(u.correo)} · ${esc(u.ciudad)}, ${esc(u.pais)} · ${fecha(u.creado)}</small></td>
               <td>${esc(u.perfil)}${u.empresa ? "<br><small>" + esc(u.empresa) + "</small>" : ""}${u.universidad ? "<br><small>" + esc(u.universidad) + "</small>" : ""}</td>
               <td>${tipo}${v ? `<br><small class="${v > hoy ? "" : "vencida"}">${v > hoy ? "Vence" : "Venció"} el ${v.toLocaleDateString("es-CO")}</small>` : ""}</td>
               <td>${nEq} de ${l && l.equipos ? l.equipos : 1}<br><small>${e && e.nombres ? esc(e.nombres.split(";").join(", ")) : ""}</small></td>
@@ -578,6 +604,9 @@ async function iniciar() {
                 <select aria-label="Equipos">${[1, 2, 3, 5, 10].map((n) => `<option ${n === (l && l.equipos ? l.equipos : 1) ? "selected" : ""}>${n}</option>`).join("")}</select>
                 <button class="boton boton--morado admin-asignar" type="button">Asignar</button>
                 ${l && v > hoy ? '<button class="boton-texto admin-desactivar" type="button">Desactivar</button>' : ""}
+                ${u.eliminado ? '<span class="insignia">Cuenta eliminada</span>'
+                  : `<button class="boton-texto admin-cuenta" data-accion="${u.bloqueado ? "desbloquear" : "bloquear"}" type="button">${u.bloqueado ? "Desbloquear cuenta" : "Bloquear cuenta"}</button>
+                     <button class="boton-texto admin-cuenta" data-accion="eliminar" type="button">Eliminar cuenta</button>`}
               </div></td></tr>`;
           }).join("")}</tbody></table></div>` : '<p class="ayuda">No hay inscritos que coincidan.</p>';
       } else if (vista === "proyectos") {
@@ -672,7 +701,7 @@ async function iniciar() {
               <details><summary>Ver la ficha</summary><small>${miembros.join("<br>")}</small></details></td>
             <td>${(p.versionRoles || 1) === 2 ? "Actual (PMI)" : "Anterior"}</td></tr>`;
         }).join("")}</tbody></table></div>
-        <p class="ayuda">Bloquear o eliminar una cuenta exige una función con el Admin SDK y la facturación activa del proyecto; todavía no está disponible.</p>`
+        <p class="ayuda">Bloquear o eliminar una cuenta se hace desde la lista de inscritos. Hasta que se active la facturación del proyecto y se publiquen las funciones, esos botones avisan que todavía no están disponibles.</p>`
         : '<p class="ayuda">No hay proyectos que coincidan.</p>';
     };
 
@@ -711,6 +740,28 @@ async function iniciar() {
         try { await F.updateDoc(F.doc(db, "mensajes", b.dataset.id), { estado: "atendido" });
               datos.mensajes.find((m) => m.id === b.dataset.id).estado = "atendido"; pintar(); }
         catch (err) { b.disabled = false; alert("No se pudo actualizar el mensaje."); }
+        return;
+      }
+      // WEB-053: bloquear, desbloquear o eliminar una cuenta. Lo hace la función administrarCuenta con el
+      // Admin SDK; desde el navegador no se puede. Deja una línea en «auditoria».
+      if (b.classList.contains("admin-cuenta")) {
+        const uidC = b.closest(".admin-acciones").dataset.uid, uc = datos.usuarios.find((x) => x.id === uidC);
+        const accion = b.dataset.accion;
+        const quien = `${uc.nombre} (${uc.correo})`;
+        const pregunta = {
+          bloquear: `¿Bloquear la cuenta de ${quien}? No podrá ingresar y sus sesiones abiertas terminan a más tardar en una hora. Puede desbloquearla después.`,
+          desbloquear: `¿Desbloquear la cuenta de ${quien}? Podrá volver a ingresar.`,
+          eliminar: `¿Eliminar la cuenta de acceso de ${quien}? No se puede deshacer. Su ficha, sus licencias y los proyectos donde participa no se borran.`
+        }[accion];
+        if (!pregunta || !confirm(pregunta)) return;
+        b.disabled = true;
+        try {
+          await llamarFuncion("administrarCuenta", { uid: uidC, accion });
+          if (accion === "bloquear") uc.bloqueado = true;
+          else if (accion === "desbloquear") uc.bloqueado = false;
+          else { uc.eliminado = true; uc.bloqueado = true; }
+          pintar();
+        } catch (err) { b.disabled = false; alert(mensajeFuncion(err)); }
         return;
       }
       const caja = b.closest(".admin-acciones");

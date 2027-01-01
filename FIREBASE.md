@@ -95,3 +95,44 @@ Cada cuenta puede tener una sola licencia. Para ver los inscritos: Firestore Dat
 4. Deje App Check en **modo de supervisión** unos días. En App Check › APIs revise que las solicitudes salgan «verificadas».
 5. Aplique la obligación solo a **Storage** (descargas). No la aplique a Firestore mientras el contador de visitas use la API REST sin token: dejaría de registrar visitas.
 6. Google Cloud › Facturación › **Presupuestos y alertas** › Crear presupuesto de USD 5 mensuales con avisos al 50 %, 90 % y 100 % a jucarcapu@gmail.com.
+
+## 8. Avisos por correo y cuentas (WEB-054, WEB-053, WEB-056)
+
+El código está en `functions/avisos.js` y `functions/avisos-texto.js`. **No corre todavía:** exige
+la facturación activa (plan Blaze) y una cuenta de correo para enviar.
+
+Qué hace cada función:
+
+| Función | Cuándo | Qué hace |
+| --- | --- | --- |
+| `avisarDocumentoNuevo` | alguien sube un documento a una carpeta | avisa a quienes están en esa carpeta y reciben avisos, menos a quien lo subió |
+| `avisarIncidencia` | a una incidencia le ponen o le cambian el responsable | avisa al responsable, si recibe avisos y no es quien la asignó |
+| `avisarInvitacion` | entran correos nuevos a un proyecto | avisa a cada invitado una vez, aunque no tenga cuenta |
+| `administrarCuenta` | el administrador pulsa Bloquear, Desbloquear o Eliminar en el panel | lo hace con el Admin SDK y deja una línea en `auditoria` |
+| `cerrarSesiones` | el usuario pulsa «Cerrar la sesión en todos sus dispositivos» | revoca sus credenciales; vuelve a ingresar después |
+
+Los avisos no se envían desde las funciones: quedan en la colección `mail`, un documento por
+destinatario, con el formato de la extensión oficial **Trigger Email from Firestore**. La extensión
+es la que los manda por SMTP. Así ninguna contraseña de correo vive en el código.
+
+Pasos para publicarlo, en este orden:
+
+1. Activar la facturación del proyecto (plan Blaze) y revisar la alerta de presupuesto del apartado 7.
+2. Publicar las reglas, que cierran `mail` y `auditoria` al navegador: `firebase deploy --only firestore:rules`.
+3. Tener la cuenta que envía (dominio y correo de ST-W01, o una cuenta de correo con contraseña de aplicación).
+4. Instalar la extensión: Consola de Firebase › Extensions › **Trigger Email from Firestore**, colección
+   `mail`, con la dirección SMTP y la contraseña que pida (la guarda como secreto, no en el código) y el
+   remitente `GEOMAGNI <correo de envío>`.
+5. Publicar las funciones: `firebase deploy --only functions`.
+6. Probar con dos cuentas: subir un documento a una carpeta compartida, asignar una incidencia,
+   invitar a un correo nuevo, y bloquear y desbloquear una cuenta de prueba desde el panel.
+
+Límites que no dependen del código:
+
+- **Cerrar la sesión de un solo aparato no existe en Firebase:** revocar la credencial cierra todas
+  las sesiones de la cuenta. Las que ya están abiertas terminan cuando vence su credencial, a más
+  tardar en una hora.
+- **Eliminar una cuenta borra el acceso, no los datos:** la ficha queda marcada como eliminada y
+  sus proyectos, licencias y documentos siguen donde están.
+- **Los correos pueden caer en spam** mientras el remitente no sea un dominio propio con SPF y DKIM.
+

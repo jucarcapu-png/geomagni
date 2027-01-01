@@ -781,5 +781,19 @@ service cloud.firestore {
         && request.resource.data.publica is bool;
       allow delete: if admin() || (request.auth != null && request.auth.uid == resource.data.uid);
     }
+
+    // WEB-054: cola de avisos por correo. La escriben solo las funciones (functions/avisos.js) y la lee
+    // la extension «Trigger Email from Firestore», que corre con el Admin SDK. Desde el navegador nadie
+    // la lee ni la escribe: ahi van correos de todos los interesados.
+    match /mail/{id} {
+      allow read, write: if false;
+    }
+
+    // WEB-053: registro de lo que el administrador hace con las cuentas (bloquear, desbloquear,
+    // eliminar). Lo escriben solo las funciones; lo lee el administrador del sitio y nadie lo cambia.
+    match /auditoria/{id} {
+      allow read: if admin();
+      allow write: if false;
+    }
   }
 }

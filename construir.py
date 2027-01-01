@@ -1330,7 +1330,7 @@ def p_cuenta():
                 </select></div>
             </div>
             <button class="boton boton--morado" type="submit">Registrar el dispositivo</button>
-            <p class="formulario__nota" role="status">Cerrar a distancia la sesión de un dispositivo todavía no es posible: hace falta activar la facturación del proyecto. Retirarlo de esta lista sí lo quita de sus dispositivos autorizados.</p>
+            <p class="formulario__nota" role="status">Retirar un dispositivo lo quita de sus dispositivos autorizados. Para cerrar sus sesiones use «Cerrar la sesión en todos sus dispositivos»; hasta que se active la facturación del proyecto, esa orden avisa que todavía no está disponible.</p>
           </form>
         </div>
       </div>
