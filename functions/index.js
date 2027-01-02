@@ -71,16 +71,18 @@ async function resolverPedido(pedidoId, pago) {
     const ahora = new Date();
     const actual = sl.exists ? sl.data() : null;
     const base = actual && actual.tipo === "pago" && actual.vence && actual.vence.toDate() > ahora ? actual.vence.toDate() : ahora;
+    // WEB-068: la fecha de corte queda también en el pedido, para «Mis compras» y el comprobante de pago.
+    const corte = Timestamp.fromDate(sumarPeriodo(base, p.periodo));
     tx.set(refLic, {
       tipo: "pago",
       plan: p.plan,
       periodo: p.periodo,
       equipos: plan.equipos || 1,
-      vence: Timestamp.fromDate(sumarPeriodo(base, p.periodo)),
+      vence: corte,
       creado: FieldValue.serverTimestamp(),
       pedido: refPedido.id
     });
-    tx.update(refPedido, Object.assign({ estado: "aprobado" }, comun));
+    tx.update(refPedido, Object.assign({ estado: "aprobado", corte }, comun));
     return "aprobado";
   });
   logger.info("Pedido " + pedidoId + ": " + resultado, { pasarela: pago.pasarela, transaccion: pago.transaccion });

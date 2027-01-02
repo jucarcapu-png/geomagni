@@ -1,6 +1,8 @@
 // GEOMAGNI · cuentas de usuario y licencias de TRAMA (Firebase Authentication + Firestore)
 // Guía de configuración: FIREBASE.md
 
+import { filasCompras, resumenCompras, resumenEquipos, resumenLicencia, htmlComprobante, fechaLarga } from "./cuenta-compras.js";
+
 // ================= CONFIGURACIÓN =================
 // Pegue aquí la configuración web de su proyecto Firebase
 // (Consola de Firebase › Configuración del proyecto › Tus apps › SDK de Firebase › Configuración).
@@ -218,6 +220,40 @@ async function iniciar() {
   // escribe en el aparato; hasta que su dueño lo confirma aqui, el dispositivo queda pendiente.
   // El QR y el enlace por correo no estan: el correo exige facturacion y el QR, otra libreria.
   const TIPOS_DISP = { computador: "Computador", celular: "Celular", tableta: "Tableta" };
+
+  // ---------- WEB-068: secciones plegables de «Mi cuenta» ----------
+  // Cada sección recuerda en este navegador si se dejó abierta o cerrada. La licencia empieza abierta;
+  // «Mis compras» se abre sola al volver de la pasarela de pago.
+  const ABIERTAS_POR_DEFECTO = { licencia: true };
+  $$("details.plegable[data-plegable]").forEach((d) => {
+    const clave = "geomagni.plegable." + d.dataset.plegable;
+    let guardado = null;
+    try { guardado = localStorage.getItem(clave); } catch (e) { /* sin almacenamiento */ }
+    d.open = guardado === null ? !!ABIERTAS_POR_DEFECTO[d.dataset.plegable] : guardado === "1";
+    if (d.dataset.plegable === "compras" && new URLSearchParams(location.search).get("pago")) d.open = true;
+    d.addEventListener("toggle", () => { try { localStorage.setItem(clave, d.open ? "1" : "0"); } catch (e) { /* sin almacenamiento */ } });
+  });
+  const resumen = (id, texto) => { const el = $("#" + id); if (el) el.textContent = texto; };
+  const conteoEquipos = { trama: 0, autorizados: 0, pendientes: 0 };
+  const pintarResumenEquipos = () => resumen("resumenEquipos", resumenEquipos(conteoEquipos.trama, conteoEquipos.autorizados, conteoEquipos.pendientes));
+
+  // «+ Añadir» abre el formulario en una ventana pequeña, en vez de ocupar la página.
+  const dlgDisp = $("#dialogoDispositivo");
+  const abrirDisp = $("#abrirAnadirDisp");
+  if (dlgDisp && abrirDisp) {
+    abrirDisp.addEventListener("click", () => {
+      if (typeof dlgDisp.showModal === "function") dlgDisp.showModal(); else dlgDisp.setAttribute("open", "");
+      const n = $("#dispNombre"); if (n) n.focus();
+    });
+    dlgDisp.addEventListener("click", (e) => {
+      if (e.target.closest("[data-cerrar-disp]") || e.target === dlgDisp) cerrarDialogoDisp();
+    });
+  }
+  function cerrarDialogoDisp() {
+    if (!dlgDisp) return;
+    if (typeof dlgDisp.close === "function") dlgDisp.close(); else dlgDisp.removeAttribute("open");
+  }
+
   async function pintarDispositivos(uid) {
     const caja = $("#listaDispositivos");
     if (!caja) return;
@@ -225,6 +261,9 @@ async function iniciar() {
       const r = await F.getDocs(F.collection(db, "usuarios", uid, "dispositivos"));
       const lista = r.docs.map((d) => Object.assign({ id: d.id }, d.data()))
         .sort((a, b) => (b.creado && b.creado.toMillis ? b.creado.toMillis() : 0) - (a.creado && a.creado.toMillis ? a.creado.toMillis() : 0));
+      conteoEquipos.autorizados = lista.filter((d) => d.estado === "autorizado").length;
+      conteoEquipos.pendientes = lista.filter((d) => d.estado !== "autorizado").length;
+      pintarResumenEquipos();
       caja.innerHTML = lista.length ? `<ul class="lista-equipos">${lista.map((d) => `
         <li><span><strong>${esc(d.nombre)}</strong> · ${esc(TIPOS_DISP[d.tipo] || d.tipo)}<br>
           <small>${d.estado === "autorizado" ? "Autorizado" : "Pendiente · código " + esc(d.codigo)}</small></span>
@@ -232,7 +271,7 @@ async function iniciar() {
             ${d.estado === "pendiente" ? `<button class="boton-texto disp-confirmar" data-id="${esc(d.id)}" type="button">Ya lo escribí</button>` : ""}
             <button class="boton-texto disp-quitar" data-id="${esc(d.id)}" type="button">Retirar</button>
           </span></li>`).join("")}</ul>`
-        : "<p>Todavía no ha autorizado ningún dispositivo.</p>";
+        : '<p class="ayuda">Todavía no ha autorizado ningún dispositivo. Use «+ Añadir».</p>';
     } catch (err) { caja.innerHTML = "<p>No se pudieron leer sus dispositivos.</p>"; }
   }
 
@@ -251,8 +290,10 @@ async function iniciar() {
         await F.addDoc(F.collection(db, "usuarios", user.uid, "dispositivos"), {
           nombre, tipo: fDisp.tipo.value, codigo, estado: "pendiente", creado: F.serverTimestamp() });
         fDisp.reset();
-        avisar(fDisp, "Dispositivo registrado. Escriba el código en el aparato y pulse «Ya lo escribí».", "exito");
+        cerrarDialogoDisp();
         await pintarDispositivos(user.uid);
+        const est = $("#estadoCuenta");
+        if (est) est.textContent = "Dispositivo registrado. Escriba en el aparato el código que aparece en «Equipos conectados» y pulse «Ya lo escribí».";
       } catch (err) { avisar(fDisp, mensajeError(err), "error"); }
       ocupado(fDisp, false);
     });
@@ -352,14 +393,13 @@ async function iniciar() {
     if (!user.emailVerified) {
       $("#bloqueVerificar").hidden = false;
       $("#bloqueLicencia").hidden = true;
-      if ($("#bloqueDispositivos")) $("#bloqueDispositivos").hidden = true;
       if (new URLSearchParams(location.search).get("nueva")) est.textContent = "Cuenta creada. Le enviamos un correo para confirmar su dirección.";
       return;
     }
     $("#bloqueVerificar").hidden = true;
     $("#bloqueLicencia").hidden = false;
     await avisoAporte(user);
-    if ($("#bloqueDispositivos")) { $("#bloqueDispositivos").hidden = false; await pintarDispositivos(user.uid); }
+    await pintarDispositivos(user.uid);
     await pintarLicencia(user);
     await bloqueSugerencias(user);
   });
@@ -468,6 +508,7 @@ async function iniciar() {
       const docs = [];
       (await F.getDocs(q)).forEach((s) => docs.push(s.data()));
       caja.textContent = "";
+      resumen("resumenIdeas", !docs.length ? "Sin enviar" : docs.length === 1 ? "1 enviada" : docs.length + " enviadas");
       if (!docs.length) {
         const p = document.createElement("p");
         p.className = "nota";
@@ -746,6 +787,12 @@ async function iniciar() {
       caja.innerHTML = `<p>Su correo está confirmado. Active su licencia ${est ? "estudiantil" : "de prueba de " + DIAS_PRUEBA + " días"}.</p>
         <button class="boton boton--naranja" id="activarLicencia" type="button">Activar licencia ${est ? "estudiantil" : "de prueba"}</button>`;
       $("#activarLicencia").addEventListener("click", () => activar(user, u));
+      resumen("resumenLicencia", resumenLicencia(null));
+      // WEB-068: sin licencia también se ven los equipos y las compras (antes «Mis compras» quedaba oculta).
+      conteoEquipos.trama = 0; pintarResumenEquipos();
+      const eq = $("#equiposCuenta");
+      if (eq) eq.innerHTML = '<p class="ayuda">Active una licencia para usar TRAMA en sus equipos.</p>';
+      await pintarCompras(user, null);
       return;
     }
     const l = snapL.data();
@@ -766,14 +813,13 @@ async function iniciar() {
               ? `<button class="boton ${i ? "boton--contorno-oscuro" : "boton--morado"} descargar-trama" type="button" data-ruta="${f.ruta}">${f.texto}<small>${f.detalle}</small></button>`
               : `<button class="boton boton--bloqueado" type="button" disabled aria-disabled="true">${f.texto}<small>${f.detalle} · disponible con la beta</small></button>`)).join("")}</div>
            <p class="ayuda" id="estadoDescarga">${DESCARGA_HABILITADA ? "Al abrir TRAMA, inicie sesión con este correo y su contraseña." : "TRAMA está en etapa de pruebas: la descarga se habilitará con el lanzamiento de la versión beta. Le avisaremos a su correo."}</p>
-           <h3 style="margin-top:28px">Equipos conectados</h3>
-           <div id="equiposCuenta"><p class="ayuda">Cargando…</p></div>`
+`
         : `<p>Su licencia venció: ya no puede descargar ni usar TRAMA. ${l.tipo === "pago" ? "Renueve su plan" : "Conozca los planes"} para continuar.</p><a class="boton boton--naranja" href="planes.html">${l.tipo === "pago" ? "Renovar plan" : "Ver planes"}</a>`}
-      <h3 style="margin-top:28px">Mis compras</h3>
-      <div id="comprasCuenta"><p class="ayuda">Cargando…</p></div>`;
+`;
     $$(".descargar-trama").forEach((b) => b.addEventListener("click", () => descargar(b)));
-    if (vigente) await pintarEquipos(user, Number(l.equipos) || 1);
-    await pintarCompras(user);
+    resumen("resumenLicencia", resumenLicencia(l));
+    await pintarEquipos(user, Number(l.equipos) || 1, vigente);
+    await pintarCompras(user, Object.assign({ id: snapL.id }, l));
   }
 
   // Regreso desde Wompi después de un aporte voluntario (cuenta.html?aporte=<id>): aviso del resultado.
@@ -792,21 +838,30 @@ async function iniciar() {
     if (a.estado === "pendiente" && intento < 6) setTimeout(() => avisoAporte(user, intento + 1), 5000);
   }
 
-  // Pedidos de la cuenta (PAG-001). Solo los lee su dueño; los aprueba Firebase al confirmarse el pago.
-  async function pintarCompras(user) {
+  // Pedidos de la cuenta (PAG-001, ordenados en WEB-068). Solo los lee su dueño; los aprueba Firebase al
+  // confirmarse el pago. Cada compra pagada da un comprobante de pago (no es factura electrónica).
+  async function pintarCompras(user, lic) {
     const caja = $("#comprasCuenta");
     if (!caja) return;
     let pedidos = [];
     try {
       const s = await F.getDocs(F.query(F.collection(db, "pedidos"), F.where("uid", "==", user.uid)));
-      pedidos = s.docs.map((d) => Object.assign({ id: d.id }, d.data()))
-        .sort((a, b) => (b.creado ? b.creado.toMillis() : 0) - (a.creado ? a.creado.toMillis() : 0));
-    } catch (err) { caja.innerHTML = '<p class="ayuda">No se pudo leer el historial de compras.</p>'; return; }
-    if (!pedidos.length) { caja.innerHTML = '<p class="ayuda">Todavía no ha comprado ningún plan. <a href="planes.html">Ver planes</a>.</p>'; return; }
-    const estados = { pendiente: "Pendiente de pago", aprobado: "Pagado", rechazado: "Rechazado", revisar: "En revisión" };
-    caja.innerHTML = `<ul class="lista-equipos">${pedidos.map((p) => `<li><span><strong>Plan ${esc(nombrePlan(p.plan))} · ${p.periodo === "anual" ? "anual" : "mensual"}</strong>
-      <small>${p.creado ? p.creado.toDate().toLocaleDateString("es-CO", { day: "numeric", month: "long", year: "numeric" }) : ""} · ${pesos(p.valor)} ${esc(p.moneda)} · Pedido ${esc(p.id.slice(0, 8).toUpperCase())}</small></span>
-      <span class="insignia ${p.estado === "aprobado" ? "insignia--morada" : "insignia--naranja"}">${estados[p.estado] || esc(p.estado)}</span></li>`).join("")}</ul>`;
+      pedidos = s.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+    } catch (err) { caja.innerHTML = '<p class="ayuda">No se pudo leer el historial de compras.</p>'; resumen("resumenCompras", ""); return; }
+    const filas = filasCompras(pedidos, lic);
+    resumen("resumenCompras", resumenCompras(filas));
+    if (!filas.length) { caja.innerHTML = '<p class="ayuda">Todavía no ha comprado ningún plan. <a href="planes.html">Ver planes</a>.</p>'; return; }
+    const fechas = (f) => [f.pedido ? "Pedido el " + fechaLarga(f.pedido) : "", f.pagado ? "Pagado el " + fechaLarga(f.pagado) : "",
+      f.corte ? "Vigente hasta el " + fechaLarga(f.corte) : ""].filter(Boolean).join(" · ");
+    caja.innerHTML = `<ul class="lista-equipos lista-compras">${filas.map((f) => `<li class="compra compra--${esc(f.estado)}">
+      <span><strong>Plan ${esc(nombrePlan(f.plan))} · ${f.periodo} · ${pesos(f.valor)} ${esc(f.moneda)}${f.prueba ? " · prueba" : ""}</strong>
+        <small>${esc(fechas(f))} · Pedido ${esc(f.codigo)}</small>
+        ${f.aviso ? `<small class="compra__aviso">${esc(f.aviso)}${f.estado === "pendiente" ? ' <a href="planes.html">Ir a Planes</a>' : ""}</small>` : ""}</span>
+      <span class="lista-equipos__acciones">
+        <span class="insignia ${f.estado === "aprobado" ? "insignia--morada" : "insignia--naranja"}">${esc(f.estadoTexto)}</span>
+        ${f.comprobante ? `<button class="boton-texto descargar-comprobante" type="button" data-id="${esc(f.id)}">Comprobante</button>` : ""}
+      </span></li>`).join("")}</ul>`;
+    $$(".descargar-comprobante", caja).forEach((b) => b.addEventListener("click", () => abrirComprobante(user, filas, pedidos, b.dataset.id)));
     // Regreso desde Wompi (cuenta.html?pago=<pedido>): aviso del resultado. Mientras siga pendiente,
     // se vuelve a consultar unas veces, porque el aviso de Wompi a Firebase puede tardar unos segundos.
     const vuelto = new URLSearchParams(location.search).get("pago");
@@ -821,15 +876,36 @@ async function iniciar() {
       try { intentos = Number(sessionStorage.getItem("intentosPago") || 0); } catch (e) { intentos = 6; }
       if (p.estado === "pendiente" && intentos < 6) {
         try { sessionStorage.setItem("intentosPago", String(intentos + 1)); } catch (e) { /* sin almacenamiento */ }
-        setTimeout(() => pintarCompras(user), 5000);
+        setTimeout(() => pintarCompras(user, lic), 5000);
       } else {
         try { sessionStorage.removeItem("intentosPago"); } catch (e) { /* sin almacenamiento */ }
       }
     }
   }
 
+  // Comprobante de pago: se abre en otra pestaña listo para imprimir o guardar como PDF. Si el navegador
+  // no deja abrir la pestaña, se descarga como archivo.
+  function abrirComprobante(user, filas, pedidos, id) {
+    const f = filas.find((x) => x.id === id);
+    if (!f) return;
+    const p = pedidos.find((x) => x.id === id) || {};
+    const html = htmlComprobante(f, { nombre: user.displayName || "", correo: user.email, nombrePlan: nombrePlan(f.plan),
+      pasarela: p.pasarela || "", transaccion: p.transaccion || "" });
+    const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+    const ventana = window.open(url, "_blank");
+    if (!ventana) {
+      const enlace = document.createElement("a");
+      enlace.href = url;
+      enlace.download = "comprobante-geomagni-" + f.codigo + ".html";
+      document.body.appendChild(enlace);
+      enlace.click();
+      enlace.parentNode.removeChild(enlace);
+    }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
   // Equipos donde la cuenta usa TRAMA (los registra el programa al iniciar sesión).
-  async function pintarEquipos(user, cupo) {
+  async function pintarEquipos(user, cupo, vigente = true) {
     const caja = $("#equiposCuenta");
     if (!caja) return;
     const ref = F.doc(db, "equipos", user.uid);
@@ -838,7 +914,9 @@ async function iniciar() {
     catch (err) { caja.innerHTML = '<p class="ayuda">No se pudo leer la lista de equipos.</p>'; return; }
     const lista = (t) => (t ? String(t).split(";") : []);
     const H = lista(d.huellas), N = lista(d.nombres), D = lista(d.desde);
-    const limite = `Su licencia permite usar TRAMA en ${cupo === 1 ? "un solo equipo" : cupo + " equipos"} a la vez.`;
+    conteoEquipos.trama = H.length; pintarResumenEquipos();
+    const limite = vigente ? `Su licencia permite usar TRAMA en ${cupo === 1 ? "un solo equipo" : cupo + " equipos"} a la vez.`
+      : "Su licencia no está vigente: TRAMA no abre en estos equipos hasta que la renueve.";
     if (!H.length) {
       caja.innerHTML = `<p>Todavía no ha abierto TRAMA en ningún equipo. ${limite}</p>`;
       return;
