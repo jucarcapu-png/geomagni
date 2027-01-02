@@ -266,3 +266,5 @@
   .lista-compras .lista-equipos__acciones { justify-content: flex-start; }
   .lista-compras .boton-texto { margin-left: 0; }
 }
+.aportes-cuenta { margin-top: 18px; }
+.aportes-cuenta h3 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

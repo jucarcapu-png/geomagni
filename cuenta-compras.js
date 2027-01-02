@@ -111,3 +111,32 @@ ${fila("Transacción", transaccion)}
 <button type="button" onclick="window.print()">Imprimir o guardar como PDF</button>
 </body></html>`;
 }
+
+// ---------- Aportes voluntarios y crédito de fundador (PAG-001, 02/01/2027) ----------
+export const ESTADOS_APORTE = { pendiente: "Pendiente de pago", aprobado: "Recibido", rechazado: "Rechazado", revisar: "En revisión" };
+
+export function filasAportes(aportes) {
+  return [...(aportes || [])]
+    .sort((a, b) => (fechaDe(b.creado) || 0) - (fechaDe(a.creado) || 0))
+    .map((a) => ({
+      id: a.id, codigo: String(a.id || "").slice(0, 8).toUpperCase(),
+      valor: Number(a.valor) || 0, moneda: a.moneda || "COP",
+      estado: a.estado, estadoTexto: ESTADOS_APORTE[a.estado] || String(a.estado || ""),
+      fecha: fechaDe(a.creado), recibido: a.estado === "aprobado" ? fechaDe(a.resuelto) : null,
+      suma: a.estado === "aprobado"
+    }));
+}
+
+// Crédito disponible según creditos/{uid} (lo escribe Firebase). Si aún no existe, cero y sin sello.
+export function creditoDe(doc) {
+  const total = doc && Number.isFinite(Number(doc.total)) ? Number(doc.total) : 0;
+  return { total, fundador: !!(doc && doc.fundador) && total > 0, aportes: doc ? Number(doc.aportes) || 0 : 0 };
+}
+
+export function resumenComprasYAportes(filas, aportes, credito) {
+  const base = resumenCompras(filas);
+  const n = aportes.length;
+  if (!n) return base;
+  const partes = [filas.length ? base : null, n === 1 ? "1 aporte" : n + " aportes", credito && credito.fundador ? "fundador" : null];
+  return partes.filter(Boolean).join(" · ");
+}

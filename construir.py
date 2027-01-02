@@ -58,6 +58,9 @@ SIMBOLO_BLANCO = ('<svg viewBox="0 0 512 512" width="40" height="40" aria-hidden
 # Aporte voluntario (PAG-001, 02/01/2027): texto de condiciones y beneficios en un solo bloque, para cambiarlo
 # en un solo lugar. Beneficios aprobados por Juan (02/01/2027): crédito del 100 % para una licencia futura y
 # sello de fundador. Pendiente: revisión de un abogado, porque es una preventa. Se usa en la sección «Aporte voluntario» y en la pregunta frecuente de Planes.
+# Beneficios de lanzamiento (Juan, 02/01/2027): texto sin promesas firmes, sin cifras ni fechas. El conteo de los
+# primeros 100 y los créditos por uso, pruebas, observaciones e ideas no están construidos: tarjeta WEB-069 en Pendiente.
+TEXTO_BENEFICIOS = ("Los primeros 100 registrados podrán recibir beneficios de lanzamiento, y quienes usen y prueben TRAMA y envíen observaciones o ideas podrán sumar créditos para seguir usándolo. Quienes hagan un aporte recibirán un beneficio mayor: su crédito de fundador.")
 TEXTO_APORTE = ("Es un aporte a un software que todavía está en desarrollo. El 100 % de su aporte queda como crédito a su nombre para abonar a una licencia de TRAMA cuando salga, y su cuenta lleva el sello de fundador. Si TRAMA no llega a salir, GEOMAGNI le devuelve su aporte. Lo recibe GEOMAGNI TECNOLOGÍAS S.A.S. y no es una donación deducible de impuestos.")
 
 AVISO_LANZAMIENTO = """
@@ -559,6 +562,7 @@ def p_planes():
           <input id="aporteValor" name="valor" type="number" inputmode="numeric" min="10000" max="5000000" step="1000" required placeholder="Mínimo 10.000"></div>
         <button class="boton boton--naranja" type="submit" id="botonAportar">Aportar</button>
         <p class="nota" id="condicionesAporte"><!--TEXTO_APORTE--> Se paga en línea con Wompi y necesita una cuenta GEOMAGNI con el correo confirmado.</p>
+        <p class="nota" id="beneficiosLanzamiento"><!--TEXTO_BENEFICIOS--></p>
         <p class="nota-centro" id="notaAporte" role="status"></p>
       </form>
     </div>
@@ -607,6 +611,7 @@ def p_planes():
   </section>
 %s""" % ("\n".join(tarjetas), tabla, medios, FRANJA)
     cuerpo = cuerpo.replace("<!--TEXTO_APORTE-->", TEXTO_APORTE)
+    cuerpo = cuerpo.replace("<!--TEXTO_BENEFICIOS-->", TEXTO_BENEFICIOS)
     cuerpo = cuerpo.replace("<!--INTERES-->", SECCION_INTERES % {"casilla": FORM_CASILLA % {"id": "n-autorizo"}})
     documento("planes.html", "Planes, precios y formas de pago · GEOMAGNI TECNOLOGÍAS",
               "Planes Estudiante, Profesional y Empresa de TRAMA, comparación de funciones, formas de pago (tarjeta, PSE, Nequi, transferencia) y preguntas frecuentes.", cuerpo, MODULO_CUENTA)

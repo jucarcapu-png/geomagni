@@ -1,7 +1,8 @@
 // GEOMAGNI · cuentas de usuario y licencias de TRAMA (Firebase Authentication + Firestore)
 // Guía de configuración: FIREBASE.md
 
-import { filasCompras, resumenCompras, resumenEquipos, resumenLicencia, htmlComprobante, fechaLarga } from "./cuenta-compras.js";
+import { filasCompras, resumenCompras, resumenEquipos, resumenLicencia, htmlComprobante, fechaLarga,
+         filasAportes, creditoDe, resumenComprasYAportes } from "./cuenta-compras.js";
 
 // ================= CONFIGURACIÓN =================
 // Pegue aquí la configuración web de su proyecto Firebase
@@ -849,8 +850,23 @@ async function iniciar() {
       pedidos = s.docs.map((d) => Object.assign({ id: d.id }, d.data()));
     } catch (err) { caja.innerHTML = '<p class="ayuda">No se pudo leer el historial de compras.</p>'; resumen("resumenCompras", ""); return; }
     const filas = filasCompras(pedidos, lic);
-    resumen("resumenCompras", resumenCompras(filas));
-    if (!filas.length) { caja.innerHTML = '<p class="ayuda">Todavía no ha comprado ningún plan. <a href="planes.html">Ver planes</a>.</p>'; return; }
+    // Aportes voluntarios y crédito de fundador (PAG-001): si no se pueden leer, la lista de compras sigue.
+    let aportes = [], credito = creditoDe(null);
+    try {
+      const [sa, sc] = await Promise.all([F.getDocs(F.query(F.collection(db, "aportes"), F.where("uid", "==", user.uid))),
+                                          F.getDoc(F.doc(db, "creditos", user.uid))]);
+      aportes = filasAportes(sa.docs.map((d) => Object.assign({ id: d.id }, d.data())));
+      credito = creditoDe(sc.exists() ? sc.data() : null);
+    } catch (e) { /* sin aportes visibles */ }
+    resumen("resumenCompras", resumenComprasYAportes(filas, aportes, credito));
+    const bloqueAportes = aportes.length || credito.total ? `<div class="aportes-cuenta">
+        <h3>${credito.fundador ? '<span class="insignia insignia--morada sello-fundador">Fundador</span> ' : ""}Aportes voluntarios</h3>
+        <p><strong>Crédito disponible: ${pesos(credito.total)} COP</strong>, para abonar a una licencia de TRAMA cuando salga.</p>
+        ${aportes.length ? `<ul class="lista-equipos">${aportes.map((a) => `<li><span><strong>Aporte de ${pesos(a.valor)} ${esc(a.moneda)}</strong>
+          <small>${a.fecha ? "Hecho el " + fechaLarga(a.fecha) : ""}${a.recibido ? " · Recibido el " + fechaLarga(a.recibido) : ""} · Aporte ${esc(a.codigo)}</small></span>
+          <span class="insignia ${a.suma ? "insignia--morada" : "insignia--naranja"}">${esc(a.estadoTexto)}</span></li>`).join("")}</ul>` : ""}
+      </div>` : "";
+    if (!filas.length) { caja.innerHTML = '<p class="ayuda">Todavía no ha comprado ningún plan. <a href="planes.html">Ver planes</a>.</p>' + bloqueAportes; return; }
     const fechas = (f) => [f.pedido ? "Pedido el " + fechaLarga(f.pedido) : "", f.pagado ? "Pagado el " + fechaLarga(f.pagado) : "",
       f.corte ? "Vigente hasta el " + fechaLarga(f.corte) : ""].filter(Boolean).join(" · ");
     caja.innerHTML = `<ul class="lista-equipos lista-compras">${filas.map((f) => `<li class="compra compra--${esc(f.estado)}">
@@ -860,7 +876,7 @@ async function iniciar() {
       <span class="lista-equipos__acciones">
         <span class="insignia ${f.estado === "aprobado" ? "insignia--morada" : "insignia--naranja"}">${esc(f.estadoTexto)}</span>
         ${f.comprobante ? `<button class="boton-texto descargar-comprobante" type="button" data-id="${esc(f.id)}">Comprobante</button>` : ""}
-      </span></li>`).join("")}</ul>`;
+      </span></li>`).join("")}</ul>` + bloqueAportes;
     $$(".descargar-comprobante", caja).forEach((b) => b.addEventListener("click", () => abrirComprobante(user, filas, pedidos, b.dataset.id)));
     // Regreso desde Wompi (cuenta.html?pago=<pedido>): aviso del resultado. Mientras siga pendiente,
     // se vuelve a consultar unas veces, porque el aviso de Wompi a Firebase puede tardar unos segundos.
