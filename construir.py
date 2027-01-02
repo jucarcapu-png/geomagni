@@ -55,12 +55,22 @@ SIMBOLO_BLANCO = ('<svg viewBox="0 0 512 512" width="40" height="40" aria-hidden
     '<g mask="url(#ranurasPie)"><path fill="#FFFFFF" fill-rule="evenodd" d="M298.6 55.5 439.3 164.3 442 342.2 304.6 455.2 130.7 418.3 51 259.1 125.7 97.8ZM171 171V341H341V171Z"/>'
     '<path fill="#FF7400" d="M298.6 55.5 439.3 164.3 341 213.5 274 171Z"/></g></svg>')
 
+AVISO_LANZAMIENTO = """
+  <section class="seccion seccion--aviso">
+    <div class="contenedor">
+      <div class="aviso-desarrollo" role="note">
+        <strong>Precios de lanzamiento · TRAMA todavía no está en operación plena</strong>
+        <p>Estos son precios de lanzamiento, no definitivos. TRAMA se encuentra en etapa de pruebas: puede tener fallas, cambiar sin previo aviso y no ser compatible con su sistema operativo. La descarga se habilitará con la versión beta. Si compra ahora, su licencia queda registrada y su vigencia se cuenta desde la fecha de pago.</p>
+      </div>
+    </div>
+  </section>"""
+
 AVISO_TRAMA = """
   <section class="seccion seccion--aviso">
     <div class="contenedor">
       <div class="aviso-desarrollo" role="note">
         <strong>TRAMA está en desarrollo</strong>
-        <p>Todavía no está a la venta y aún no es un programa funcional: se encuentra en etapa de pruebas y es posible que no sea compatible con su sistema operativo. Muy pronto lo lanzaremos al mercado en una versión beta.</p>
+        <p>Ya puede comprar su licencia a precio de lanzamiento, pero todavía no está en operación plena: se encuentra en etapa de pruebas y es posible que no sea compatible con su sistema operativo. Muy pronto lo lanzaremos en una versión beta.</p>
       </div>
     </div>
   </section>"""
@@ -92,7 +102,7 @@ def cabecera(activa):
         clase = ' class="activo" aria-current="page"' if href == activa else ''
         enlaces.append('      <a href="%s"%s>%s</a>' % (href, clase, texto))
     activo_prod = ' activo' if activa == "productos.html" else ''
-    return """<div class="aviso-prueba" role="note"><strong>TRAMA está en desarrollo.</strong> Aún no está a la venta ni es un programa funcional; está en etapa de pruebas y puede no ser compatible con su sistema operativo. Muy pronto, versión beta.</div>
+    return """<div class="aviso-prueba" role="note"><strong>TRAMA está en desarrollo.</strong> Ya puede comprar su licencia a precio de lanzamiento, pero todavía no está en operación plena: está en etapa de pruebas y puede no ser compatible con su sistema operativo. Muy pronto, versión beta.</div>
 <header class="cabecera" id="cabecera">
   <div class="contenedor cabecera__fila">
     <a class="marca" href="index.html" aria-label="GEOMAGNI TECNOLOGÍAS, inicio">
@@ -508,7 +518,10 @@ def p_planes():
     </div>
   </section>
 """
-    cuerpo += AVISO_TRAMA
+    # PAG-001 (02/01/2027): en Planes, el aviso general «todavía no está a la venta» se cambia por el de los
+    # precios de lanzamiento, a pedido de Juan: «precio de lanzamiento, haciendo la advertencia que el software
+    # todavía no está en operación».
+    cuerpo += AVISO_LANZAMIENTO
     cuerpo += """
   <section class="seccion seccion--planes">
     <div class="contenedor" style="text-align:center">
@@ -521,7 +534,7 @@ def p_planes():
       <div class="planes" style="text-align:left">
 %s
       </div>
-      <p class="nota-centro" id="notaPago" role="status">Para comprar necesita una cuenta GEOMAGNI con el correo confirmado; la licencia se activa sola al aprobarse el pago. TRAMA todavía no está a la venta: los pagos en línea se activarán con el lanzamiento de la versión beta.</p>
+      <p class="nota-centro" id="notaPago" role="status">Para comprar necesita una cuenta GEOMAGNI con el correo confirmado; la licencia se activa sola al aprobarse el pago. Son precios de lanzamiento y TRAMA todavía no está en operación plena.</p>
     </div>
   </section>
 <!--INTERES-->
@@ -557,7 +570,7 @@ def p_planes():
     <div class="contenedor" style="max-width:820px">
       <header class="seccion__cabeza"><p class="etiqueta etiqueta--morada">Preguntas frecuentes</p><h2>Antes de elegir</h2></header>
       <div class="faq">
-        <details><summary>¿Ya puedo comprar o usar TRAMA?</summary><p>Todavía no. TRAMA está en desarrollo y en etapa de pruebas: no está a la venta y aún no es un programa funcional para trabajar en proyectos reales. Muy pronto lo lanzaremos en una versión beta. Si quiere recibir el aviso, déjenos su correo en «Avíseme cuando pueda comprar».</p></details>
+        <details><summary>¿Ya puedo comprar o usar TRAMA?</summary><p>Puede comprar su licencia a precio de lanzamiento, no definitivo. TRAMA todavía no está en operación plena: está en etapa de pruebas y aún no sirve para trabajar en proyectos reales. La descarga se habilitará con la versión beta; su licencia queda registrada desde la fecha de pago.</p></details>
         <details><summary>¿Cuándo se publican los precios?</summary><p>Con el lanzamiento de la versión beta de TRAMA. Si quiere recibir el aviso, escríbanos desde la página de contacto.</p></details>
         <details><summary>¿Qué necesito para instalarlo?</summary><p>Un equipo con Windows 10 u 11 de 64 bits. Los requisitos completos están en la página de descargas.</p></details>
         <details><summary>¿Emiten factura electrónica?</summary><p>Sí. GEOMAGNI TECNOLOGÍAS S.A.S. está registrada en Colombia con NIT 902.113.610-0 y factura cada compra.</p></details>
@@ -879,8 +892,8 @@ SECCION_INTERES = """
     <div class="contenedor contacto">
       <div class="contacto__texto">
         <p class="etiqueta etiqueta--morada">Lanzamiento</p>
-        <h2>Avíseme cuando pueda comprar</h2>
-        <p>Deje su correo y el plan que le interesa. Le escribiremos cuando el pago en línea esté disponible, con las condiciones de lanzamiento.</p>
+        <h2>Avíseme cuando salga la versión beta</h2>
+        <p>Deje su correo y el plan que le interesa. Le escribiremos cuando TRAMA esté listo para descargar y trabajar.</p>
       </div>
       <form class="formulario" data-asunto="Interés en un plan" data-tipo="interes" novalidate>
         <div class="campo"><label for="n-nombre">Nombre</label><input id="n-nombre" name="nombre" autocomplete="name" required maxlength="120"></div>
