@@ -1,11 +1,11 @@
 {
   "_nota": "Unica fuente de precios. La lee la pagina de planes y la usa Firebase para comprobar cada pago. Valores en pesos colombianos, sin decimales. Mientras muestra=true la pagina los marca como valores de muestra.",
-  "_por_confirmar": "02/01/2027: son los valores que ya estaban en la pagina como muestra (Profesional 150.000 mensual y 1.500.000 anual; Empresa 400.000 mensual y 4.000.000 anual). Juan los confirma o los cambia antes de publicar: con muestra=false la pagina los presenta como precios reales y Firebase cobra exactamente estos valores.",
+  "_lanzamiento": "02/01/2027: precios de lanzamiento que fijo Juan (no definitivos; los definitivos los define mas adelante): Profesional 80.000 al mes y 960.000 al ano; Empresa 200.000 al mes y 2.400.000 al ano. El anual es el mensual por 12. Firebase cobra exactamente estos valores.",
   "muestra": false,
   "moneda": "COP",
   "planes": {
     "estudiante": { "nombre": "Estudiante", "gratis": true, "equipos": 1 },
-    "profesional": { "nombre": "Profesional", "equipos": 1, "mensual": 150000, "anual": 1500000 },
-    "empresa": { "nombre": "Empresa", "equipos": 3, "mensual": 400000, "anual": 4000000 }
+    "profesional": { "nombre": "Profesional", "equipos": 1, "mensual": 80000, "anual": 960000 },
+    "empresa": { "nombre": "Empresa", "equipos": 3, "mensual": 200000, "anual": 2400000 }
   }
 }
