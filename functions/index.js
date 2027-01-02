@@ -150,6 +150,19 @@ exports.avisoWompi = onRequest({ secrets: [WOMPI_EVENTOS] }, async (req, res) =>
   const t = ev.data.transaction;
   if (ev.event !== "transaction.updated" || !t || !t.reference) { res.status(200).send("ignorado"); return; }
   if (t.status === "PENDING") { res.status(200).send("pendiente"); return; }
+  // Aporte voluntario (PAG-001, 02/01/2027): su referencia empieza por «APORTE-» y nunca pasa por
+  // resolverPedido: un aporte aprobado no activa ninguna licencia; suma crédito de fundador.
+  if (esReferenciaAporte(t.reference)) {
+    await resolverAporte(idDeAporte(t.reference), {
+      aprobado: t.status === "APPROVED",
+      valor: Number(t.amount_in_cents) / 100,
+      moneda: t.currency,
+      pasarela: "Wompi",
+      transaccion: t.id
+    });
+    res.status(200).send("ok");
+    return;
+  }
   await resolverPedido(t.reference, {
     aprobado: t.status === "APPROVED",
     valor: Number(t.amount_in_cents) / 100,
@@ -161,3 +174,62 @@ exports.avisoWompi = onRequest({ secrets: [WOMPI_EVENTOS] }, async (req, res) =>
 });
 
 // resolverPedido no se exporta: Firebase solo publica funciones con disparador.
+
+// ---------------------------------------------------------------- Aporte voluntario (PAG-001, 02/01/2027)
+// Pedido de Juan: quien quiera apoyar el desarrollo de TRAMA puede hacer un aporte voluntario. El aporte
+// aprobado no activa una licencia: queda completo como crédito de fundador (creditos/{uid}) para abonar a una
+// licencia cuando TRAMA salga. No es una donación deducible de impuestos.
+// La persona elige el monto (entre APORTE_MINIMO y APORTE_MAXIMO), la página guarda aportes/{id} «pendiente»,
+// firmarAporteWompi firma el monto guardado con la referencia «APORTE-<id>» y avisoWompi lo resuelve aquí.
+const APORTE_MINIMO = 10000;     // pesos; debe coincidir con firestore.rules y cuenta.js
+const APORTE_MAXIMO = 5000000;
+const PREFIJO_APORTE = "APORTE-";
+const esReferenciaAporte = (ref) => typeof ref === "string" && ref.startsWith(PREFIJO_APORTE);
+const idDeAporte = (ref) => String(ref).slice(PREFIJO_APORTE.length);
+
+exports.firmarAporteWompi = onCall({ secrets: [WOMPI_INTEGRIDAD], enforceAppCheck: false }, async (req) => {
+  if (!req.auth) throw new HttpsError("unauthenticated", "Inicie sesión para hacer su aporte.");
+  if (req.auth.token.email_verified !== true) throw new HttpsError("failed-precondition", "Confirme primero su correo.");
+  const id = String((req.data && req.data.aporte) || "");
+  if (!/^[A-Za-z0-9]{10,40}$/.test(id)) throw new HttpsError("invalid-argument", "Aporte no válido.");
+  const sa = await db.collection("aportes").doc(id).get();
+  if (!sa.exists) throw new HttpsError("not-found", "El aporte no existe.");
+  const a = sa.data();
+  if (a.uid !== req.auth.uid) throw new HttpsError("permission-denied", "El aporte no es suyo.");
+  if (a.estado !== "pendiente") throw new HttpsError("failed-precondition", "El aporte ya fue resuelto.");
+  if (!Number.isInteger(a.valor) || a.valor < APORTE_MINIMO || a.valor > APORTE_MAXIMO || a.moneda !== "COP")
+    throw new HttpsError("failed-precondition", "El valor del aporte no es válido.");
+  const referencia = PREFIJO_APORTE + id;
+  const centavos = a.valor * 100;
+  return { referencia, centavos, moneda: "COP", firma: sha256(referencia + centavos + "COP" + WOMPI_INTEGRIDAD.value()) };
+});
+
+/**
+ * Marca un aporte como aprobado, rechazado o en revisión con el resultado de la pasarela. Idempotente.
+ * No lee ni escribe licencias ni pedidos; si se aprueba, suma el valor al crédito de fundador de la cuenta.
+ */
+async function resolverAporte(aporteId, pago) {
+  const ref = db.collection("aportes").doc(String(aporteId));
+  const resultado = await db.runTransaction(async (tx) => {
+    const sa = await tx.get(ref);
+    if (!sa.exists) return "aporte inexistente";
+    const a = sa.data();
+    if (a.estado !== "pendiente") return "ya resuelto (" + a.estado + ")";
+    const comun = { pasarela: pago.pasarela, transaccion: String(pago.transaccion || ""), resuelto: FieldValue.serverTimestamp() };
+    if (!pago.aprobado) { tx.update(ref, Object.assign({ estado: "rechazado" }, comun)); return "rechazado"; }
+    if (Number(pago.valor) !== a.valor || pago.moneda !== "COP") {
+      tx.update(ref, Object.assign({ estado: "revisar", motivo: "El valor confirmado no coincide con el aporte" }, comun));
+      return "revisar";
+    }
+    // Crédito de fundador (Juan, 02/01/2027): el 100 % del aporte aprobado queda como crédito abonable a una
+    // licencia cuando TRAMA salga, y la cuenta lleva el sello de fundador. No se toca licencias/{uid}.
+    tx.set(db.collection("creditos").doc(a.uid), {
+      total: FieldValue.increment(a.valor), moneda: "COP", fundador: true,
+      aportes: FieldValue.increment(1), actualizado: FieldValue.serverTimestamp()
+    }, { merge: true });
+    tx.update(ref, Object.assign({ estado: "aprobado" }, comun));
+    return "aprobado";
+  });
+  logger.info("Aporte " + aporteId + ": " + resultado, { pasarela: pago.pasarela, transaccion: pago.transaccion });
+  return resultado;
+}

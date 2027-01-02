@@ -55,6 +55,11 @@ SIMBOLO_BLANCO = ('<svg viewBox="0 0 512 512" width="40" height="40" aria-hidden
     '<g mask="url(#ranurasPie)"><path fill="#FFFFFF" fill-rule="evenodd" d="M298.6 55.5 439.3 164.3 442 342.2 304.6 455.2 130.7 418.3 51 259.1 125.7 97.8ZM171 171V341H341V171Z"/>'
     '<path fill="#FF7400" d="M298.6 55.5 439.3 164.3 341 213.5 274 171Z"/></g></svg>')
 
+# Aporte voluntario (PAG-001, 02/01/2027): texto de condiciones y beneficios en un solo bloque, para cambiarlo
+# en un solo lugar cuando Juan confirme los beneficios (propuesta en espera: crédito para una licencia futura y
+# sello de fundador). Se usa en la sección «Aporte voluntario» y en la pregunta frecuente de Planes.
+TEXTO_APORTE = "El aporte es voluntario y lo recibe GEOMAGNI TECNOLOGÍAS S.A.S. No es una donación deducible de impuestos."
+
 AVISO_LANZAMIENTO = """
   <section class="seccion seccion--aviso">
     <div class="contenedor">
@@ -537,6 +542,27 @@ def p_planes():
       <p class="nota-centro" id="notaPago" role="status">Para comprar necesita una cuenta GEOMAGNI con el correo confirmado; la licencia se activa sola al aprobarse el pago. Son precios de lanzamiento y TRAMA todavía no está en operación plena.</p>
     </div>
   </section>
+  <section class="seccion" id="aporte">
+    <div class="contenedor" style="max-width:820px">
+      <header class="seccion__cabeza">
+        <p class="etiqueta etiqueta--naranja">Aporte voluntario</p>
+        <h2>Apoye el desarrollo de TRAMA</h2>
+        <p>TRAMA todavía no está terminado. Si quiere apoyar su desarrollo, puede hacer un aporte voluntario por el valor que elija.</p>
+      </header>
+      <form class="formulario aporte" id="formAporte" novalidate>
+        <div class="aporte__montos" role="group" aria-label="Montos sugeridos">
+          <button type="button" class="boton boton--contorno-oscuro" data-monto="20000">$20.000</button>
+          <button type="button" class="boton boton--contorno-oscuro" data-monto="50000">$50.000</button>
+          <button type="button" class="boton boton--contorno-oscuro" data-monto="100000">$100.000</button>
+        </div>
+        <div class="campo"><label for="aporteValor">Valor del aporte (pesos colombianos)</label>
+          <input id="aporteValor" name="valor" type="number" inputmode="numeric" min="10000" max="5000000" step="1000" required placeholder="Mínimo 10.000"></div>
+        <button class="boton boton--naranja" type="submit" id="botonAportar">Aportar</button>
+        <p class="nota" id="condicionesAporte"><!--TEXTO_APORTE--> Se paga en línea con Wompi y necesita una cuenta GEOMAGNI con el correo confirmado.</p>
+        <p class="nota-centro" id="notaAporte" role="status"></p>
+      </form>
+    </div>
+  </section>
 <!--INTERES-->
 
   <section class="seccion seccion--suave">
@@ -571,7 +597,8 @@ def p_planes():
       <header class="seccion__cabeza"><p class="etiqueta etiqueta--morada">Preguntas frecuentes</p><h2>Antes de elegir</h2></header>
       <div class="faq">
         <details><summary>¿Ya puedo comprar o usar TRAMA?</summary><p>Puede comprar su licencia a precio de lanzamiento, no definitivo. TRAMA todavía no está en operación plena: está en etapa de pruebas y aún no sirve para trabajar en proyectos reales. La descarga se habilitará con la versión beta; su licencia queda registrada desde la fecha de pago.</p></details>
-        <details><summary>¿Cuándo se publican los precios?</summary><p>Con el lanzamiento de la versión beta de TRAMA. Si quiere recibir el aviso, escríbanos desde la página de contacto.</p></details>
+        <details><summary>¿Son los precios definitivos?</summary><p>No. Son precios de lanzamiento mientras TRAMA está en pruebas; los definitivos se anunciarán con la versión beta.</p></details>
+        <details><summary>¿Puedo apoyar el desarrollo sin comprar un plan?</summary><p>Sí, con un <a href="#aporte">aporte voluntario</a> por el valor que elija, desde 10.000 pesos. <!--TEXTO_APORTE--></p></details>
         <details><summary>¿Qué necesito para instalarlo?</summary><p>Un equipo con Windows 10 u 11 de 64 bits. Los requisitos completos están en la página de descargas.</p></details>
         <details><summary>¿Emiten factura electrónica?</summary><p>Sí. GEOMAGNI TECNOLOGÍAS S.A.S. está registrada en Colombia con NIT 902.113.610-0 y factura cada compra.</p></details>
         <details><summary>¿Ofrecen planes para universidades o empresas grandes?</summary><p>Sí. Para licencias por volumen, instituciones educativas o servicios de implementación, solicite una cotización.</p></details>
@@ -579,6 +606,7 @@ def p_planes():
     </div>
   </section>
 %s""" % ("\n".join(tarjetas), tabla, medios, FRANJA)
+    cuerpo = cuerpo.replace("<!--TEXTO_APORTE-->", TEXTO_APORTE)
     cuerpo = cuerpo.replace("<!--INTERES-->", SECCION_INTERES % {"casilla": FORM_CASILLA % {"id": "n-autorizo"}})
     documento("planes.html", "Planes, precios y formas de pago · GEOMAGNI TECNOLOGÍAS",
               "Planes Estudiante, Profesional y Empresa de TRAMA, comparación de funciones, formas de pago (tarjeta, PSE, Nequi, transferencia) y preguntas frecuentes.", cuerpo, MODULO_CUENTA)

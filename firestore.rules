@@ -484,6 +484,28 @@ service cloud.firestore {
         && request.resource.data.creado == request.time;
       allow update, delete: if false;
     }
+    // Aporte voluntario (PAG-001, 02/01/2027): no activa licencia; suma credito de fundador. Quien tiene sesion con correo
+    // confirmado crea el suyo «pendiente» con un monto entre 10.000 y 5.000.000 pesos; solo Firebase
+    // lo resuelve al confirmarse el pago. Lo leen su dueño y el administrador.
+    match /aportes/{id} {
+      allow read: if (request.auth != null && resource.data.uid == request.auth.uid) || admin();
+      allow create: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.correo == request.auth.token.email
+        && request.resource.data.keys().hasOnly(['uid', 'correo', 'valor', 'moneda', 'estado', 'creado'])
+        && request.resource.data.estado == 'pendiente'
+        && request.resource.data.valor is int
+        && request.resource.data.valor >= 10000 && request.resource.data.valor <= 5000000
+        && request.resource.data.moneda == 'COP'
+        && request.resource.data.creado == request.time;
+      allow update, delete: if false;
+    }
+    // Credito de fundador (PAG-001, 02/01/2027): lo suma Firebase al aprobarse un aporte. Solo lectura.
+    match /creditos/{uid} {
+      allow read: if (request.auth != null && request.auth.uid == uid) || admin();
+      allow write: if false;
+    }
     // Sugerencias, ideas y quejas de quien tiene cuenta (WEB-044).
     // Escribir exige sesion con correo confirmado. El autor elige si es publica.
     // Decision del usuario (31/12/2026): una publica sale sin revision previa;

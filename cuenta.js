@@ -358,6 +358,7 @@ async function iniciar() {
     }
     $("#bloqueVerificar").hidden = true;
     $("#bloqueLicencia").hidden = false;
+    await avisoAporte(user);
     if ($("#bloqueDispositivos")) { $("#bloqueDispositivos").hidden = false; await pintarDispositivos(user.uid); }
     await pintarLicencia(user);
     await bloqueSugerencias(user);
@@ -775,6 +776,22 @@ async function iniciar() {
     await pintarCompras(user);
   }
 
+  // Regreso desde Wompi después de un aporte voluntario (cuenta.html?aporte=<id>): aviso del resultado.
+  async function avisoAporte(user, intento = 0) {
+    const id = new URLSearchParams(location.search).get("aporte");
+    const est = $("#estadoCuenta");
+    if (!id || !est || !/^[A-Za-z0-9]{10,40}$/.test(id)) return;
+    let a = null;
+    try { const s = await F.getDoc(F.doc(db, "aportes", id)); a = s.exists() ? s.data() : null; } catch (e) { return; }
+    if (!a || a.uid !== user.uid) return;
+    const textos = { aprobado: "Recibimos su aporte voluntario de " + pesos(a.valor) + " COP. ¡Gracias por apoyar el desarrollo de TRAMA!",
+                     rechazado: "El pago del aporte fue rechazado o cancelado. No se hizo ningún cobro.",
+                     revisar: "Recibimos el pago de su aporte y lo estamos revisando.",
+                     pendiente: "Estamos esperando la confirmación de Wompi de su aporte…" };
+    est.textContent = textos[a.estado] || "";
+    if (a.estado === "pendiente" && intento < 6) setTimeout(() => avisoAporte(user, intento + 1), 5000);
+  }
+
   // Pedidos de la cuenta (PAG-001). Solo los lee su dueño; los aprueba Firebase al confirmarse el pago.
   async function pintarCompras(user) {
     const caja = $("#comprasCuenta");
@@ -900,6 +917,7 @@ async function planes() {
     pintarPlanes();
   }));
   $$(".boton-pago").forEach((b) => b.addEventListener("click", () => comprar(b.dataset.plan, b)));
+  prepararAporte();
   pintarPlanes();
 }
 
@@ -955,6 +973,54 @@ async function comprar(plan, boton) {
     await PASARELA.iniciar({ id: ref.id, plan, nombre: p.nombre, periodo, valor: p[periodo], moneda: PRECIOS.moneda, correo: user.email });
   } catch (err) {
     nota.textContent = "No fue posible iniciar el pago. Inténtelo de nuevo.";
+    boton.disabled = false;
+  }
+}
+
+// ---------- Aporte voluntario (PAG-001, 02/01/2027) ----------
+// La persona elige el monto; se guarda aportes/{id} «pendiente» y Firebase (firmarAporteWompi) firma ese
+// monto con la referencia «APORTE-<id>», distinta de las compras: el aviso de Wompi nunca crea una licencia
+// con un aporte. Exige sesión con correo confirmado, igual que comprar (ver el relevo, apartado 30).
+const APORTE_MINIMO = 10000, APORTE_MAXIMO = 5000000; // pesos; deben coincidir con firestore.rules y functions
+
+function prepararAporte() {
+  const f = $("#formAporte");
+  if (!f || f.dataset.listo) return;
+  f.dataset.listo = "1";
+  const campo = $("#aporteValor", f);
+  $$("[data-monto]", f).forEach((b) => b.addEventListener("click", () => {
+    campo.value = b.dataset.monto;
+    $$("[data-monto]", f).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  }));
+  campo.addEventListener("input", () => $$("[data-monto]", f).forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.monto === campo.value))));
+  f.addEventListener("submit", (e) => { e.preventDefault(); aportar(Number(campo.value), $("#botonAportar", f)); });
+}
+
+async function aportar(valor, boton) {
+  const nota = $("#notaAporte");
+  if (!Number.isInteger(valor) || valor < APORTE_MINIMO || valor > APORTE_MAXIMO) {
+    nota.textContent = "Escriba un valor entero entre " + pesos(APORTE_MINIMO) + " y " + pesos(APORTE_MAXIMO) + " pesos."; return;
+  }
+  if (!PASARELA.iniciar) { nota.textContent = "El pago en línea todavía no está disponible."; return; }
+  if (!sesion) { nota.textContent = "Cargando su sesión… vuelva a pulsar en un momento."; return; }
+  const user = sesion.auth.currentUser;
+  if (!user) { location.href = "ingresar.html?volver=planes"; return; }
+  if (!user.emailVerified) { nota.textContent = "Confirme primero su correo desde «Mi cuenta» para poder aportar."; return; }
+  boton.disabled = true;
+  nota.textContent = "Preparando su aporte…";
+  try {
+    const ref = await sesion.F.addDoc(sesion.F.collection(sesion.db, "aportes"),
+      { uid: user.uid, correo: user.email, valor, moneda: "COP", estado: "pendiente", creado: sesion.F.serverTimestamp() });
+    const Fn = await import(SDK + "firebase-functions.js");
+    const { data } = await Fn.httpsCallable(Fn.getFunctions(sesion.app), "firmarAporteWompi")({ aporte: ref.id });
+    const volver = new URL("cuenta.html?aporte=" + encodeURIComponent(ref.id), location.href).href;
+    const q = [["public-key", WOMPI_LLAVE_PUBLICA], ["currency", data.moneda], ["amount-in-cents", data.centavos],
+               ["reference", data.referencia], ["signature:integrity", data.firma], ["redirect-url", volver],
+               ["customer-data:email", user.email]]
+      .map(([k, v]) => k + "=" + encodeURIComponent(String(v))).join("&");
+    location.href = "https://checkout.wompi.co/p/?" + q;
+  } catch (err) {
+    nota.textContent = "No fue posible iniciar el aporte. Inténtelo de nuevo.";
     boton.disabled = false;
   }
 }
