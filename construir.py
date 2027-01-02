@@ -514,7 +514,7 @@ def p_planes():
     <div class="contenedor" style="text-align:center">
       <div class="conmutador" role="group" aria-label="Periodo de pago">
         <button type="button" data-periodo="mensual" aria-pressed="true">Mensual</button>
-        <button type="button" data-periodo="anual" aria-pressed="false">Anual <small>ahorre</small></button>
+        <button type="button" data-periodo="anual" aria-pressed="false">Anual</button>
       </div>
     </div>
     <div class="contenedor">
