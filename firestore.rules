@@ -484,7 +484,7 @@ service cloud.firestore {
         && request.resource.data.creado == request.time;
       allow update, delete: if false;
     }
-    // Aporte voluntario (PAG-001, 02/01/2027): no activa licencia; suma credito de fundador. Quien tiene sesion con correo
+    // Aporte voluntario (PAG-001, 02/01/2027): sin contraprestacion, no activa licencia ni da creditos. Quien tiene sesion con correo
     // confirmado crea el suyo «pendiente» con un monto entre 10.000 y 5.000.000 pesos; solo Firebase
     // lo resuelve al confirmarse el pago. Lo leen su dueño y el administrador.
     match /aportes/{id} {
@@ -500,11 +500,6 @@ service cloud.firestore {
         && request.resource.data.moneda == 'COP'
         && request.resource.data.creado == request.time;
       allow update, delete: if false;
-    }
-    // Credito de fundador (PAG-001, 02/01/2027): lo suma Firebase al aprobarse un aporte. Solo lectura.
-    match /creditos/{uid} {
-      allow read: if (request.auth != null && request.auth.uid == uid) || admin();
-      allow write: if false;
     }
     // Sugerencias, ideas y quejas de quien tiene cuenta (WEB-044).
     // Escribir exige sesion con correo confirmado. El autor elige si es publica.

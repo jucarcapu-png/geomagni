@@ -55,20 +55,17 @@ SIMBOLO_BLANCO = ('<svg viewBox="0 0 512 512" width="40" height="40" aria-hidden
     '<g mask="url(#ranurasPie)"><path fill="#FFFFFF" fill-rule="evenodd" d="M298.6 55.5 439.3 164.3 442 342.2 304.6 455.2 130.7 418.3 51 259.1 125.7 97.8ZM171 171V341H341V171Z"/>'
     '<path fill="#FF7400" d="M298.6 55.5 439.3 164.3 341 213.5 274 171Z"/></g></svg>')
 
-# Aporte voluntario (PAG-001, 02/01/2027): texto de condiciones y beneficios en un solo bloque, para cambiarlo
-# en un solo lugar. Beneficios aprobados por Juan (02/01/2027): crédito del 100 % para una licencia futura y
-# sello de fundador. Pendiente: revisión de un abogado, porque es una preventa. Se usa en la sección «Aporte voluntario» y en la pregunta frecuente de Planes.
-# Beneficios de lanzamiento (Juan, 02/01/2027): texto sin promesas firmes, sin cifras ni fechas. El conteo de los
-# primeros 100 y los créditos por uso, pruebas, observaciones e ideas no están construidos: tarjeta WEB-069 en Pendiente.
-TEXTO_BENEFICIOS = ("Los primeros 100 registrados podrán recibir beneficios de lanzamiento, y quienes usen y prueben TRAMA y envíen observaciones o ideas podrán sumar créditos para seguir usándolo. Quienes hagan un aporte recibirán un beneficio mayor: su crédito de fundador.")
-TEXTO_APORTE = ("Es un aporte a un software que todavía está en desarrollo. El 100 % de su aporte queda como crédito a su nombre para abonar a una licencia de TRAMA cuando salga, y su cuenta lleva el sello de fundador. Si TRAMA no llega a salir, GEOMAGNI le devuelve su aporte. Lo recibe GEOMAGNI TECNOLOGÍAS S.A.S. y no es una donación deducible de impuestos.")
+# Aporte voluntario (PAG-001, 02/01/2027). Juan (01:02 UTC): «si alguien me hace una donación, pues no me molestaría.
+# Pero no quiero prometer nada [...] sería meramente voluntario». Sin contraprestación: no da licencia, créditos ni
+# beneficios. Texto en un solo bloque; se usa en la sección «Aporte voluntario» y en la pregunta frecuente de Planes.
+TEXTO_APORTE = ("El aporte es voluntario y sin contraprestación: no da licencia, créditos ni beneficios. Lo recibe GEOMAGNI TECNOLOGÍAS S.A.S. y no es una donación deducible de impuestos. Solo se devuelve si hubo un cobro por error.")
 
 AVISO_LANZAMIENTO = """
   <section class="seccion seccion--aviso">
     <div class="contenedor">
       <div class="aviso-desarrollo" role="note">
-        <strong>Precios de lanzamiento · TRAMA todavía no está en operación plena</strong>
-        <p>Estos son precios de lanzamiento, no definitivos. TRAMA se encuentra en etapa de pruebas: puede tener fallas, cambiar sin previo aviso y no ser compatible con su sistema operativo. La descarga se habilitará con la versión beta. Si compra ahora, su licencia queda registrada y su vigencia se cuenta desde la fecha de pago.</p>
+        <strong>Precios de referencia · TRAMA todavía no está a la venta</strong>
+        <p>Estos valores son una referencia de los precios de lanzamiento, no definitivos. TRAMA se encuentra en desarrollo y en etapa de pruebas: todavía no se vende ni es un programa funcional, y es posible que no sea compatible con su sistema operativo. Muy pronto lo lanzaremos en una versión beta.</p>
       </div>
     </div>
   </section>"""
@@ -78,7 +75,7 @@ AVISO_TRAMA = """
     <div class="contenedor">
       <div class="aviso-desarrollo" role="note">
         <strong>TRAMA está en desarrollo</strong>
-        <p>Ya puede comprar su licencia a precio de lanzamiento, pero todavía no está en operación plena: se encuentra en etapa de pruebas y es posible que no sea compatible con su sistema operativo. Muy pronto lo lanzaremos en una versión beta.</p>
+        <p>Todavía no está a la venta y aún no es un programa funcional: se encuentra en etapa de pruebas y es posible que no sea compatible con su sistema operativo. Muy pronto lo lanzaremos al mercado en una versión beta.</p>
       </div>
     </div>
   </section>"""
@@ -110,7 +107,7 @@ def cabecera(activa):
         clase = ' class="activo" aria-current="page"' if href == activa else ''
         enlaces.append('      <a href="%s"%s>%s</a>' % (href, clase, texto))
     activo_prod = ' activo' if activa == "productos.html" else ''
-    return """<div class="aviso-prueba" role="note"><strong>TRAMA está en desarrollo.</strong> Ya puede comprar su licencia a precio de lanzamiento, pero todavía no está en operación plena: está en etapa de pruebas y puede no ser compatible con su sistema operativo. Muy pronto, versión beta.</div>
+    return """<div class="aviso-prueba" role="note"><strong>TRAMA está en desarrollo.</strong> Aún no está a la venta ni es un programa funcional; está en etapa de pruebas y puede no ser compatible con su sistema operativo. Muy pronto, versión beta.</div>
 <header class="cabecera" id="cabecera">
   <div class="contenedor cabecera__fila">
     <a class="marca" href="index.html" aria-label="GEOMAGNI TECNOLOGÍAS, inicio">
@@ -522,13 +519,12 @@ def p_planes():
       <p class="migas"><a href="index.html">Inicio</a> / Planes</p>
       <p class="precios-cabeza__marca">TRAMA</p>
       <h1>Precios</h1>
-      <p>Elija el plan de TRAMA para su forma de trabajar. Precios en pesos colombianos; el pago se hace en línea con Wompi.</p>
+      <p>Precios de referencia de lanzamiento de TRAMA, en pesos colombianos. TRAMA todavía no está a la venta.</p>
     </div>
   </section>
 """
-    # PAG-001 (02/01/2027): en Planes, el aviso general «todavía no está a la venta» se cambia por el de los
-    # precios de lanzamiento, a pedido de Juan: «precio de lanzamiento, haciendo la advertencia que el software
-    # todavía no está en operación».
+    # PAG-001 (02/01/2027): en Planes, aviso de precios de referencia. Juan decidió no vender todavía (01:02 UTC):
+    # «prefiero no vender. Yo no quiero meterme en problemas [...] yo ahora no tengo el producto terminado».
     cuerpo += AVISO_LANZAMIENTO
     cuerpo += """
   <section class="seccion seccion--planes">
@@ -542,7 +538,7 @@ def p_planes():
       <div class="planes" style="text-align:left">
 %s
       </div>
-      <p class="nota-centro" id="notaPago" role="status">Para comprar necesita una cuenta GEOMAGNI con el correo confirmado; la licencia se activa sola al aprobarse el pago. Son precios de lanzamiento y TRAMA todavía no está en operación plena.</p>
+      <p class="nota-centro" id="notaPago" role="status">Para comprar necesita una cuenta GEOMAGNI con el correo confirmado; la licencia se activa sola al aprobarse el pago. TRAMA todavía no está a la venta: los precios son de referencia y los pagos en línea se activarán con el lanzamiento de la versión beta.</p>
     </div>
   </section>
   <section class="seccion" id="aporte">
@@ -550,7 +546,7 @@ def p_planes():
       <header class="seccion__cabeza">
         <p class="etiqueta etiqueta--naranja">Aporte voluntario</p>
         <h2>Apoye el desarrollo de TRAMA</h2>
-        <p>TRAMA todavía no está terminado. Si quiere apoyar su desarrollo, puede hacer un aporte voluntario por el valor que elija.</p>
+        <p>TRAMA todavía no está terminado ni a la venta. Si quiere apoyar su desarrollo, puede hacer un aporte voluntario por el valor que elija.</p>
       </header>
       <form class="formulario aporte" id="formAporte" novalidate>
         <div class="aporte__montos" role="group" aria-label="Montos sugeridos">
@@ -562,7 +558,6 @@ def p_planes():
           <input id="aporteValor" name="valor" type="number" inputmode="numeric" min="10000" max="5000000" step="1000" required placeholder="Mínimo 10.000"></div>
         <button class="boton boton--naranja" type="submit" id="botonAportar">Aportar</button>
         <p class="nota" id="condicionesAporte"><!--TEXTO_APORTE--> Se paga en línea con Wompi y necesita una cuenta GEOMAGNI con el correo confirmado.</p>
-        <p class="nota" id="beneficiosLanzamiento"><!--TEXTO_BENEFICIOS--></p>
         <p class="nota-centro" id="notaAporte" role="status"></p>
       </form>
     </div>
@@ -600,8 +595,8 @@ def p_planes():
     <div class="contenedor" style="max-width:820px">
       <header class="seccion__cabeza"><p class="etiqueta etiqueta--morada">Preguntas frecuentes</p><h2>Antes de elegir</h2></header>
       <div class="faq">
-        <details><summary>¿Ya puedo comprar o usar TRAMA?</summary><p>Puede comprar su licencia a precio de lanzamiento, no definitivo. TRAMA todavía no está en operación plena: está en etapa de pruebas y aún no sirve para trabajar en proyectos reales. La descarga se habilitará con la versión beta; su licencia queda registrada desde la fecha de pago.</p></details>
-        <details><summary>¿Son los precios definitivos?</summary><p>No. Son precios de lanzamiento mientras TRAMA está en pruebas; los definitivos se anunciarán con la versión beta.</p></details>
+        <details><summary>¿Ya puedo comprar o usar TRAMA?</summary><p>Todavía no. TRAMA está en desarrollo y en etapa de pruebas: no está a la venta y aún no es un programa funcional para trabajar en proyectos reales. Muy pronto lo lanzaremos en una versión beta. Si quiere recibir el aviso, déjenos su correo en «Avíseme cuando pueda comprar».</p></details>
+        <details><summary>¿Son los precios definitivos?</summary><p>No. Son precios de referencia de lanzamiento; TRAMA todavía no está a la venta y los precios definitivos se anunciarán con la versión beta.</p></details>
         <details><summary>¿Puedo apoyar el desarrollo sin comprar un plan?</summary><p>Sí, con un <a href="#aporte">aporte voluntario</a> por el valor que elija, desde 10.000 pesos. <!--TEXTO_APORTE--></p></details>
         <details><summary>¿Qué necesito para instalarlo?</summary><p>Un equipo con Windows 10 u 11 de 64 bits. Los requisitos completos están en la página de descargas.</p></details>
         <details><summary>¿Emiten factura electrónica?</summary><p>Sí. GEOMAGNI TECNOLOGÍAS S.A.S. está registrada en Colombia con NIT 902.113.610-0 y factura cada compra.</p></details>
@@ -611,7 +606,6 @@ def p_planes():
   </section>
 %s""" % ("\n".join(tarjetas), tabla, medios, FRANJA)
     cuerpo = cuerpo.replace("<!--TEXTO_APORTE-->", TEXTO_APORTE)
-    cuerpo = cuerpo.replace("<!--TEXTO_BENEFICIOS-->", TEXTO_BENEFICIOS)
     cuerpo = cuerpo.replace("<!--INTERES-->", SECCION_INTERES % {"casilla": FORM_CASILLA % {"id": "n-autorizo"}})
     documento("planes.html", "Planes, precios y formas de pago · GEOMAGNI TECNOLOGÍAS",
               "Planes Estudiante, Profesional y Empresa de TRAMA, comparación de funciones, formas de pago (tarjeta, PSE, Nequi, transferencia) y preguntas frecuentes.", cuerpo, MODULO_CUENTA)
@@ -925,8 +919,8 @@ SECCION_INTERES = """
     <div class="contenedor contacto">
       <div class="contacto__texto">
         <p class="etiqueta etiqueta--morada">Lanzamiento</p>
-        <h2>Avíseme cuando salga la versión beta</h2>
-        <p>Deje su correo y el plan que le interesa. Le escribiremos cuando TRAMA esté listo para descargar y trabajar.</p>
+        <h2>Avíseme cuando pueda comprar</h2>
+        <p>Deje su correo y el plan que le interesa. Le escribiremos cuando el pago en línea esté disponible, con las condiciones de lanzamiento.</p>
       </div>
       <form class="formulario" data-asunto="Interés en un plan" data-tipo="interes" novalidate>
         <div class="campo"><label for="n-nombre">Nombre</label><input id="n-nombre" name="nombre" autocomplete="name" required maxlength="120"></div>

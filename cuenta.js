@@ -2,7 +2,7 @@
 // Guía de configuración: FIREBASE.md
 
 import { filasCompras, resumenCompras, resumenEquipos, resumenLicencia, htmlComprobante, fechaLarga,
-         filasAportes, creditoDe, resumenComprasYAportes } from "./cuenta-compras.js";
+         filasAportes, resumenComprasYAportes } from "./cuenta-compras.js";
 
 // ================= CONFIGURACIÓN =================
 // Pegue aquí la configuración web de su proyecto Firebase
@@ -52,8 +52,11 @@ const PASARELA = { nombre: "Wompi", iniciar: WOMPI_LLAVE_PUBLICA ? iniciarWompi 
 const ADMIN_CORREO = "jucarcapu@gmail.com";
 // Pruebas de pagos (opción A del usuario, 18/11/2026): mientras sea true, solo el administrador ve el
 // botón de compra activo (y Firebase solo firma sus pedidos). Al pasar a producción: false.
-// Producción (02/01/2027): compra abierta a todos.
+// Producción (02/01/2027): sin modo de pruebas.
 const PAGOS_SOLO_ADMIN = false;
+// Venta de planes cerrada por decisión de Juan (02/01/2027, 01:02 UTC): «prefiero no vender [...] yo ahora no tengo el
+// producto terminado». Los precios se muestran como referencia. El aporte voluntario sigue abierto.
+const VENTA_ABIERTA = false;
 // =================================================
 
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
@@ -850,21 +853,19 @@ async function iniciar() {
       pedidos = s.docs.map((d) => Object.assign({ id: d.id }, d.data()));
     } catch (err) { caja.innerHTML = '<p class="ayuda">No se pudo leer el historial de compras.</p>'; resumen("resumenCompras", ""); return; }
     const filas = filasCompras(pedidos, lic);
-    // Aportes voluntarios y crédito de fundador (PAG-001): si no se pueden leer, la lista de compras sigue.
-    let aportes = [], credito = creditoDe(null);
+    // Aportes voluntarios (PAG-001, sin contraprestación): si no se pueden leer, la lista de compras sigue.
+    let aportes = [];
     try {
-      const [sa, sc] = await Promise.all([F.getDocs(F.query(F.collection(db, "aportes"), F.where("uid", "==", user.uid))),
-                                          F.getDoc(F.doc(db, "creditos", user.uid))]);
+      const sa = await F.getDocs(F.query(F.collection(db, "aportes"), F.where("uid", "==", user.uid)));
       aportes = filasAportes(sa.docs.map((d) => Object.assign({ id: d.id }, d.data())));
-      credito = creditoDe(sc.exists() ? sc.data() : null);
     } catch (e) { /* sin aportes visibles */ }
-    resumen("resumenCompras", resumenComprasYAportes(filas, aportes, credito));
-    const bloqueAportes = aportes.length || credito.total ? `<div class="aportes-cuenta">
-        <h3>${credito.fundador ? '<span class="insignia insignia--morada sello-fundador">Fundador</span> ' : ""}Aportes voluntarios</h3>
-        <p><strong>Crédito disponible: ${pesos(credito.total)} COP</strong>, para abonar a una licencia de TRAMA cuando salga.</p>
+    resumen("resumenCompras", resumenComprasYAportes(filas, aportes));
+    const bloqueAportes = aportes.length ? `<div class="aportes-cuenta">
+        <h3>Aportes voluntarios</h3>
+        <p class="ayuda">Gracias por apoyar el desarrollo de TRAMA. Los aportes son voluntarios y sin contraprestación.</p>
         ${aportes.length ? `<ul class="lista-equipos">${aportes.map((a) => `<li><span><strong>Aporte de ${pesos(a.valor)} ${esc(a.moneda)}</strong>
           <small>${a.fecha ? "Hecho el " + fechaLarga(a.fecha) : ""}${a.recibido ? " · Recibido el " + fechaLarga(a.recibido) : ""} · Aporte ${esc(a.codigo)}</small></span>
-          <span class="insignia ${a.suma ? "insignia--morada" : "insignia--naranja"}">${esc(a.estadoTexto)}</span></li>`).join("")}</ul>` : ""}
+          <span class="insignia ${a.recibidoOk ? "insignia--morada" : "insignia--naranja"}">${esc(a.estadoTexto)}</span></li>`).join("")}</ul>` : ""}
       </div>` : "";
     if (!filas.length) { caja.innerHTML = '<p class="ayuda">Todavía no ha comprado ningún plan. <a href="planes.html">Ver planes</a>.</p>' + bloqueAportes; return; }
     const fechas = (f) => [f.pedido ? "Pedido el " + fechaLarga(f.pedido) : "", f.pagado ? "Pagado el " + fechaLarga(f.pagado) : "",
@@ -1029,10 +1030,10 @@ function pintarPlanes() {
       return;
     }
     precio.innerHTML = pesos(p[periodo]) + " <small>" + esc(PRECIOS.moneda) + "</small>";
-    per.textContent = (periodo === "anual" ? "Por año" : "Por mes") + " · " + eq + (PRECIOS.muestra ? " · valor de muestra" : "");
+    per.textContent = (periodo === "anual" ? "Por año" : "Por mes") + " · " + eq + (PRECIOS.muestra || !VENTA_ABIERTA ? " · precio de referencia" : "");
     const activo = puedeComprar();
     b.disabled = !activo;
-    b.textContent = activo ? (PAGOS_SOLO_ADMIN ? "Comprar (prueba)" : "Comprar") : "Pago en línea próximamente";
+    b.textContent = activo ? (PAGOS_SOLO_ADMIN ? "Comprar (prueba)" : "Comprar") : "Aún no está a la venta";
   });
 }
 
@@ -1043,7 +1044,7 @@ function esAdmin() {
 
 // Durante las pruebas solo compra el administrador; en producción, cualquiera si los precios son reales.
 function puedeComprar() {
-  if (!PASARELA.iniciar) return false;
+  if (!PASARELA.iniciar || !VENTA_ABIERTA) return false;
   return PAGOS_SOLO_ADMIN ? esAdmin() : !PRECIOS.muestra;
 }
 
@@ -1052,6 +1053,7 @@ async function comprar(plan, boton) {
   const nota = $("#notaPago");
   if (!p) return;
   if (p.gratis) { location.href = "inscripcion.html?perfil=estudiante"; return; }
+  if (!VENTA_ABIERTA) { nota.textContent = "TRAMA todavía no está a la venta."; return; }
   if (!PASARELA.iniciar || (PRECIOS.muestra && !PAGOS_SOLO_ADMIN)) { nota.textContent = "El pago en línea todavía no está disponible."; return; }
   if (!sesion) { nota.textContent = "Cargando su sesión… vuelva a pulsar en un momento."; return; }
   const user = sesion.auth.currentUser;
