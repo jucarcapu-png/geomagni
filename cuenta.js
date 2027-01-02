@@ -39,14 +39,18 @@ const CORREO_PERSONAL = /@(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail
 // Wompi (Bancolombia): llave PÚBLICA de Wompi › Desarrolladores (pub_test_… en pruebas, pub_prod_… en producción).
 // Vacía = pago apagado. La llave de integridad y el secreto de eventos NUNCA van aquí: se guardan como
 // secretos de Firebase (WOMPI_INTEGRIDAD, WOMPI_EVENTOS) y los usa functions/index.js.
-// Pruebas (sandbox). Produccion, al final de las pruebas: pub_prod_jaYz8U2QJ0nXej0OBZo3zoY2RlTULxWf
-const WOMPI_LLAVE_PUBLICA = "pub_test_q7aN7krVPU2UYHIAi2FmRX7j2HnKUp9f";
+// Producción (PAG-001, 02/01/2027, después de aprobar las pruebas: profesional mensual pagado, empresa
+// mensual rechazado). Esta es la llave pública de producción de Wompi, comprobada el 17/11/2026 en el servicio
+// público de Wompi (responde «Geomagni SAS», NIT 902113610). Si Juan la cambia en Wompi, se reemplaza aquí.
+// Para volver a pruebas: pub_test_q7aN7krVPU2UYHIAi2FmRX7j2HnKUp9f (y los secretos de prueba en Firebase).
+const WOMPI_LLAVE_PUBLICA = "pub_prod_jaYz8U2QJ0nXej0OBZo3zoY2RlTULxWf";
 const PASARELA = { nombre: "Wompi", iniciar: WOMPI_LLAVE_PUBLICA ? iniciarWompi : null };
 // Administrador del sitio (debe coincidir con la función admin() de firestore.rules).
 const ADMIN_CORREO = "jucarcapu@gmail.com";
 // Pruebas de pagos (opción A del usuario, 18/11/2026): mientras sea true, solo el administrador ve el
 // botón de compra activo (y Firebase solo firma sus pedidos). Al pasar a producción: false.
-const PAGOS_SOLO_ADMIN = true;
+// Producción (02/01/2027): compra abierta a todos.
+const PAGOS_SOLO_ADMIN = false;
 // =================================================
 
 const SDK = "https://www.gstatic.com/firebasejs/10.12.2/";

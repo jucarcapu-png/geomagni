@@ -21,7 +21,8 @@ const PRECIOS_URL = "https://jucarcapu-png.github.io/geomagni/precios.json";
 // Pruebas de pagos (opción A del usuario, 18/11/2026): mientras tenga un correo, solo esa cuenta puede
 // pagar y sus pedidos se marcan «prueba» (se aceptan aunque precios.json diga muestra:true).
 // En producción dejarlo vacío ("") y volver a publicar las funciones.
-const PRUEBAS_SOLO_CORREO = "jucarcapu@gmail.com";
+// Producción (02/01/2027): vacío, cualquiera con correo confirmado puede pagar.
+const PRUEBAS_SOLO_CORREO = "";
 
 async function leerPrecios() {
   const r = await fetch(PRECIOS_URL, { cache: "no-store" });

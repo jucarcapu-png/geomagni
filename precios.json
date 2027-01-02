@@ -1,6 +1,7 @@
 {
   "_nota": "Unica fuente de precios. La lee la pagina de planes y la usa Firebase para comprobar cada pago. Valores en pesos colombianos, sin decimales. Mientras muestra=true la pagina los marca como valores de muestra.",
-  "muestra": true,
+  "_por_confirmar": "02/01/2027: son los valores que ya estaban en la pagina como muestra (Profesional 150.000 mensual y 1.500.000 anual; Empresa 400.000 mensual y 4.000.000 anual). Juan los confirma o los cambia antes de publicar: con muestra=false la pagina los presenta como precios reales y Firebase cobra exactamente estos valores.",
+  "muestra": false,
   "moneda": "COP",
   "planes": {
     "estudiante": { "nombre": "Estudiante", "gratis": true, "equipos": 1 },
