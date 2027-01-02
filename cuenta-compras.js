@@ -140,3 +140,16 @@ export function resumenComprasYAportes(filas, aportes, credito) {
   const partes = [filas.length ? base : null, n === 1 ? "1 aporte" : n + " aportes", credito && credito.fundador ? "fundador" : null];
   return partes.filter(Boolean).join(" · ");
 }
+
+// ---------- Sistema de créditos (WEB-069) ----------
+// Lo que «Mi cuenta» muestra de los créditos. Mientras creditos.json diga activo=false, devuelve null y la página
+// no muestra ningún monto de créditos (solo el crédito de fundador en pesos, que ya está aprobado).
+export function vistaCreditos(cfg, doc, movimientos) {
+  if (!cfg || cfg.activo !== true) return null;
+  const saldo = doc && Number.isFinite(Number(doc.creditos)) ? Number(doc.creditos) : 0;
+  const NOMBRES = { compra: "Compra", aporte: "Aporte", uso: "Uso de TRAMA", prueba: "Prueba", observacion: "Observación", idea: "Idea aceptada", primeros: "Primeros registrados" };
+  const lista = [...(movimientos || [])]
+    .sort((a, b) => (fechaDe(b.creado) || 0) - (fechaDe(a.creado) || 0))
+    .map((m) => ({ motivo: NOMBRES[m.motivo] || String(m.motivo || ""), valor: Number(m.valor) || 0, fecha: fechaDe(m.creado), vence: fechaDe(m.vence) }));
+  return { saldo, unidad: cfg.unidad && cfg.unidad !== "por definir" ? cfg.unidad : "créditos", movimientos: lista };
+}

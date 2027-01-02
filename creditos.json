@@ -1,0 +1,18 @@
+{
+  "_nota": "WEB-069: unica configuracion del sistema de creditos. Las cifras las fija Juan; mientras activo=false o una cifra sea null, Firebase no otorga nada y la pagina no muestra montos. Lo lee functions/creditos.js desde el sitio publicado y cuenta.js desde la pagina.",
+  "activo": false,
+  "estado": "por definir",
+  "unidad": "por definir",
+  "compra": {
+    "profesional": { "mensual": null, "anual": null },
+    "empresa": { "mensual": null, "anual": null }
+  },
+  "aporte_extendido": { "por_cada_1000_pesos": null },
+  "uso": { "por_dia_de_uso": null },
+  "prueba": null,
+  "observacion": null,
+  "idea_aceptada": null,
+  "primeros_registrados": { "cupo": 100, "bono": null },
+  "tope_por_cuenta": null,
+  "vigencia_meses": null
+}

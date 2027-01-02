@@ -2,7 +2,7 @@
 // Guía de configuración: FIREBASE.md
 
 import { filasCompras, resumenCompras, resumenEquipos, resumenLicencia, htmlComprobante, fechaLarga,
-         filasAportes, creditoDe, resumenComprasYAportes } from "./cuenta-compras.js";
+         filasAportes, creditoDe, resumenComprasYAportes, vistaCreditos } from "./cuenta-compras.js";
 
 // ================= CONFIGURACIÓN =================
 // Pegue aquí la configuración web de su proyecto Firebase
@@ -859,6 +859,22 @@ async function iniciar() {
       credito = creditoDe(sc.exists() ? sc.data() : null);
     } catch (e) { /* sin aportes visibles */ }
     resumen("resumenCompras", resumenComprasYAportes(filas, aportes, credito));
+    // WEB-069: créditos de uso. Con creditos.json apagado no se muestra ningún monto.
+    let vc = null;
+    try {
+      const rc = await fetch("creditos.json", { cache: "no-store" });
+      const cfg = rc.ok ? await rc.json() : null;
+      if (cfg && cfg.activo === true) {
+        const [dc, sm] = await Promise.all([F.getDoc(F.doc(db, "creditos", user.uid)), F.getDocs(F.collection(db, "creditos", user.uid, "movimientos"))]);
+        vc = vistaCreditos(cfg, dc.exists() ? dc.data() : null, sm.docs.map((d) => d.data()));
+      }
+    } catch (e) { vc = null; }
+    const bloqueCreditos = vc ? `<div class="aportes-cuenta">
+        <h3>Mis créditos</h3>
+        <p><strong>Saldo: ${vc.saldo.toLocaleString("es-CO")} ${esc(vc.unidad)}</strong></p>
+        ${vc.movimientos.length ? `<ul class="lista-equipos">${vc.movimientos.map((m) => `<li><span><strong>${esc(m.motivo)} · +${m.valor.toLocaleString("es-CO")}</strong>
+          <small>${m.fecha ? fechaLarga(m.fecha) : ""}${m.vence ? " · vence el " + fechaLarga(m.vence) : ""}</small></span></li>`).join("")}</ul>` : ""}
+      </div>` : "";
     const bloqueAportes = aportes.length || credito.total ? `<div class="aportes-cuenta">
         <h3>${credito.fundador ? '<span class="insignia insignia--morada sello-fundador">Fundador</span> ' : ""}Aportes voluntarios</h3>
         <p><strong>Crédito disponible: ${pesos(credito.total)} COP</strong>, para abonar a una licencia de TRAMA cuando salga.</p>
@@ -866,7 +882,7 @@ async function iniciar() {
           <small>${a.fecha ? "Hecho el " + fechaLarga(a.fecha) : ""}${a.recibido ? " · Recibido el " + fechaLarga(a.recibido) : ""} · Aporte ${esc(a.codigo)}</small></span>
           <span class="insignia ${a.suma ? "insignia--morada" : "insignia--naranja"}">${esc(a.estadoTexto)}</span></li>`).join("")}</ul>` : ""}
       </div>` : "";
-    if (!filas.length) { caja.innerHTML = '<p class="ayuda">Todavía no ha comprado ningún plan. <a href="planes.html">Ver planes</a>.</p>' + bloqueAportes; return; }
+    if (!filas.length) { caja.innerHTML = '<p class="ayuda">Todavía no ha comprado ningún plan. <a href="planes.html">Ver planes</a>.</p>' + bloqueAportes + bloqueCreditos; return; }
     const fechas = (f) => [f.pedido ? "Pedido el " + fechaLarga(f.pedido) : "", f.pagado ? "Pagado el " + fechaLarga(f.pagado) : "",
       f.corte ? "Vigente hasta el " + fechaLarga(f.corte) : ""].filter(Boolean).join(" · ");
     caja.innerHTML = `<ul class="lista-equipos lista-compras">${filas.map((f) => `<li class="compra compra--${esc(f.estado)}">
@@ -876,7 +892,7 @@ async function iniciar() {
       <span class="lista-equipos__acciones">
         <span class="insignia ${f.estado === "aprobado" ? "insignia--morada" : "insignia--naranja"}">${esc(f.estadoTexto)}</span>
         ${f.comprobante ? `<button class="boton-texto descargar-comprobante" type="button" data-id="${esc(f.id)}">Comprobante</button>` : ""}
-      </span></li>`).join("")}</ul>` + bloqueAportes;
+      </span></li>`).join("")}</ul>` + bloqueAportes + bloqueCreditos;
     $$(".descargar-comprobante", caja).forEach((b) => b.addEventListener("click", () => abrirComprobante(user, filas, pedidos, b.dataset.id)));
     // Regreso desde Wompi (cuenta.html?pago=<pedido>): aviso del resultado. Mientras siga pendiente,
     // se vuelve a consultar unas veces, porque el aviso de Wompi a Firebase puede tardar unos segundos.

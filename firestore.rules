@@ -505,6 +505,19 @@ service cloud.firestore {
     match /creditos/{uid} {
       allow read: if (request.auth != null && request.auth.uid == uid) || admin();
       allow write: if false;
+      // WEB-069: cada abono de creditos, escrito por Firebase.
+      match /movimientos/{mid} {
+        allow read: if (request.auth != null && request.auth.uid == uid) || admin();
+        allow write: if false;
+      }
+    }
+    // WEB-069: numero de orden de registro (prioridad de los primeros 100). Lo asigna Firebase.
+    match /registros/{uid} {
+      allow read: if (request.auth != null && request.auth.uid == uid) || admin();
+      allow write: if false;
+    }
+    match /contadores/{id} {
+      allow read, write: if false;
     }
     // Sugerencias, ideas y quejas de quien tiene cuenta (WEB-044).
     // Escribir exige sesion con correo confirmado. El autor elige si es publica.

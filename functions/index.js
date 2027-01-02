@@ -46,6 +46,7 @@ function sumarPeriodo(desde, periodo) {
  */
 async function resolverPedido(pedidoId, pago) {
   const precios = await leerPrecios();
+  const cfgCreditos = await leerConfigCreditos(); // WEB-069: apagado mientras Juan no fije las cifras
   const refPedido = db.collection("pedidos").doc(String(pedidoId));
   const resultado = await db.runTransaction(async (tx) => {
     const sp = await tx.get(refPedido);
@@ -54,6 +55,7 @@ async function resolverPedido(pedidoId, pago) {
     if (p.estado !== "pendiente") return "ya resuelto (" + p.estado + ")";
     const refLic = db.collection("licencias").doc(p.uid);
     const sl = await tx.get(refLic); // todas las lecturas antes de escribir
+    const lecCred = await leerParaAbonar(db, tx, p.uid);
 
     const comun = { pasarela: pago.pasarela, transaccion: String(pago.transaccion || ""), resuelto: FieldValue.serverTimestamp() };
     if (!pago.aprobado) {
@@ -82,6 +84,7 @@ async function resolverPedido(pedidoId, pago) {
       creado: FieldValue.serverTimestamp(),
       pedido: refPedido.id
     });
+    escribirAbono(db, tx, p.uid, lecCred, { motivo: "compra", plan: p.plan, periodo: p.periodo, ref: refPedido.id }, cfgCreditos, FieldValue);
     tx.update(refPedido, Object.assign({ estado: "aprobado", corte }, comun));
     return "aprobado";
   });
@@ -98,6 +101,7 @@ async function resolverPedido(pedidoId, pago) {
 // Secretos (firebase functions:secrets:set …): WOMPI_INTEGRIDAD y WOMPI_EVENTOS, de Wompi › Desarrolladores.
 
 const crypto = require("crypto");
+const { leerConfigCreditos, calcularCreditos, leerParaAbonar, escribirAbono } = require("./creditos");
 const { onCall, onRequest, HttpsError } = require("firebase-functions/v2/https");
 const { defineSecret } = require("firebase-functions/params");
 const WOMPI_INTEGRIDAD = defineSecret("WOMPI_INTEGRIDAD");
@@ -212,11 +216,13 @@ exports.firmarAporteWompi = onCall({ secrets: [WOMPI_INTEGRIDAD], enforceAppChec
  */
 async function resolverAporte(aporteId, pago) {
   const ref = db.collection("aportes").doc(String(aporteId));
+  const cfgCreditos = await leerConfigCreditos(); // WEB-069: créditos extendidos, apagados hasta que Juan los fije
   const resultado = await db.runTransaction(async (tx) => {
     const sa = await tx.get(ref);
     if (!sa.exists) return "aporte inexistente";
     const a = sa.data();
     if (a.estado !== "pendiente") return "ya resuelto (" + a.estado + ")";
+    const lecCred = await leerParaAbonar(db, tx, a.uid);
     const comun = { pasarela: pago.pasarela, transaccion: String(pago.transaccion || ""), resuelto: FieldValue.serverTimestamp() };
     if (!pago.aprobado) { tx.update(ref, Object.assign({ estado: "rechazado" }, comun)); return "rechazado"; }
     if (Number(pago.valor) !== a.valor || pago.moneda !== "COP") {
@@ -229,9 +235,62 @@ async function resolverAporte(aporteId, pago) {
       total: FieldValue.increment(a.valor), moneda: "COP", fundador: true,
       aportes: FieldValue.increment(1), actualizado: FieldValue.serverTimestamp()
     }, { merge: true });
+    escribirAbono(db, tx, a.uid, lecCred, { motivo: "aporte", pesos: a.valor, ref: ref.id }, cfgCreditos, FieldValue);
     tx.update(ref, Object.assign({ estado: "aprobado" }, comun));
     return "aprobado";
   });
   logger.info("Aporte " + aporteId + ": " + resultado, { pasarela: pago.pasarela, transaccion: pago.transaccion });
   return resultado;
 }
+
+// ---------------------------------------------------------------- Sistema de créditos (WEB-069, 02/01/2027)
+// Orden de registro: al crearse usuarios/{uid}, Firebase le asigna su número (1, 2, 3…) en registros/{uid}.
+// Sirve para la prioridad de los primeros 100; el bono solo se abona si Juan activó y fijó la cifra en
+// creditos.json. La base está en São Paulo: el disparador va en su misma región.
+const { onDocumentCreated } = require("firebase-functions/v2/firestore");
+const ADMIN_CREDITOS = "jucarcapu@gmail.com"; // debe coincidir con admin() de firestore.rules
+
+async function registrarOrden(uid) {
+  const cfg = await leerConfigCreditos();
+  const refCont = db.collection("contadores").doc("registros");
+  const refReg = db.collection("registros").doc(uid);
+  return db.runTransaction(async (tx) => {
+    const [sc, sr] = await Promise.all([tx.get(refCont), tx.get(refReg)]);
+    if (sr.exists) return sr.data().orden;
+    const lecCred = await leerParaAbonar(db, tx, uid);
+    const orden = (sc.exists ? Number(sc.data().total) || 0 : 0) + 1;
+    tx.set(refCont, { total: orden }, { merge: true });
+    tx.set(refReg, { orden, creado: FieldValue.serverTimestamp() });
+    escribirAbono(db, tx, uid, lecCred, { motivo: "primeros", orden, ref: "registro-" + orden }, cfg, FieldValue);
+    return orden;
+  });
+}
+
+exports.ordenDeRegistro = onDocumentCreated({ document: "usuarios/{uid}", region: "southamerica-east1" }, async (ev) => {
+  const orden = await registrarOrden(ev.params.uid);
+  logger.info("Registro " + ev.params.uid + ": número " + orden);
+});
+
+// El administrador abona créditos por uso, pruebas, observaciones o ideas aceptadas. Con el sistema apagado o la
+// cifra por definir, responde que aún no está disponible y no escribe nada.
+exports.otorgarCreditos = onCall({ enforceAppCheck: false }, async (req) => {
+  if (!req.auth || req.auth.token.email !== ADMIN_CREDITOS || req.auth.token.email_verified !== true)
+    throw new HttpsError("permission-denied", "Solo el administrador otorga créditos.");
+  const d = req.data || {};
+  const uid = String(d.uid || "");
+  const motivo = String(d.motivo || "");
+  if (!/^[A-Za-z0-9]{10,40}$/.test(uid)) throw new HttpsError("invalid-argument", "Cuenta no válida.");
+  if (!["uso", "prueba", "observacion", "idea"].includes(motivo)) throw new HttpsError("invalid-argument", "Motivo no válido.");
+  const cfg = await leerConfigCreditos();
+  const ev = { motivo, dias: Number(d.dias) || 0, ref: String(d.ref || "").slice(0, 80) };
+  const { valor, motivoNo } = calcularCreditos(cfg, ev);
+  if (valor === null) throw new HttpsError("failed-precondition", "El sistema de créditos todavía no está disponible (" + motivoNo + ").");
+  const abonado = await db.runTransaction(async (tx) => {
+    const lec = await leerParaAbonar(db, tx, uid);
+    return escribirAbono(db, tx, uid, lec, ev, cfg, FieldValue);
+  });
+  return { abonado };
+});
+
+// Solo para los bancos de prueba (nunca se activa al desplegar).
+if (process.env.FUNCIONES_PRUEBA === "1") module.exports._pruebas = { registrarOrden, resolverAporte, resolverPedido };
