@@ -1311,32 +1311,50 @@ def p_cuenta():
         <p class="cuenta-planos" data-cuenta="dentro" hidden><a class="boton boton--contorno-oscuro" href="planos.html">Planos: mis proyectos compartidos</a></p>
         <p class="cuenta-planos cuenta-planos--ayuda" data-cuenta="dentro" hidden>¿No ve ningún proyecto o no sabe quién puede invitarlo? Lea <a href="permisos.html">quién ve cada proyecto</a>.</p>
         <div id="bloqueLicencia" hidden>
-          <h2>Mi licencia de TRAMA</h2>
-          <div id="licencia"><p>Cargando…</p></div>
-        </div>
-        <div id="bloqueDispositivos" hidden>
-          <h2>Mis dispositivos</h2>
-          <p>Autorice los aparatos desde los que quiere ver su información: su computador, su celular o su tableta. Cada uno recibe un código de seis cifras que se escribe en el aparato; mientras no lo confirme, queda pendiente.</p>
-          <div id="listaDispositivos"><p>Cargando…</p></div>
-          <form class="formulario" id="formDispositivo" novalidate>
-            <div class="planos-fila">
-              <div class="campo"><label for="dispNombre">Cómo lo llama</label>
-                <input id="dispNombre" name="nombre" type="text" maxlength="60" required placeholder="Portátil de la oficina"></div>
-              <div class="campo"><label for="dispTipo">Qué es</label>
-                <select id="dispTipo" name="tipo">
-                  <option value="computador">Computador</option>
-                  <option value="celular">Celular</option>
-                  <option value="tableta">Tableta</option>
-                </select></div>
+          <details class="plegable" data-plegable="licencia">
+            <summary><h2>Mi licencia de TRAMA</h2><span class="plegable__resumen" id="resumenLicencia"></span></summary>
+            <div class="plegable__cuerpo"><div id="licencia"><p>Cargando…</p></div></div>
+          </details>
+          <details class="plegable" data-plegable="equipos">
+            <summary><h2>Equipos conectados</h2><span class="plegable__resumen" id="resumenEquipos"></span></summary>
+            <div class="plegable__cuerpo">
+              <div class="plegable__barra"><button class="boton boton--morado boton--chico" id="abrirAnadirDisp" type="button" aria-haspopup="dialog"><span aria-hidden="true">+</span> Añadir</button></div>
+              <h3>Con TRAMA</h3>
+              <div id="equiposCuenta"><p class="ayuda">Cargando…</p></div>
+              <h3>Autorizados para ver su información</h3>
+              <p class="ayuda">Su computador, su celular o su tableta. Cada uno recibe un código de seis cifras que se escribe en el aparato; mientras no lo confirme, queda pendiente.</p>
+              <div id="listaDispositivos"><p>Cargando…</p></div>
             </div>
-            <button class="boton boton--morado" type="submit">Registrar el dispositivo</button>
-            <p class="formulario__nota" role="status">Cerrar a distancia la sesión de un dispositivo todavía no es posible: hace falta activar la facturación del proyecto. Retirarlo de esta lista sí lo quita de sus dispositivos autorizados.</p>
-          </form>
+          </details>
+          <details class="plegable" data-plegable="compras">
+            <summary><h2>Mis compras</h2><span class="plegable__resumen" id="resumenCompras"></span></summary>
+            <div class="plegable__cuerpo"><div id="comprasCuenta"><p class="ayuda">Cargando…</p></div></div>
+          </details>
         </div>
+        <dialog class="asistente asistente--chico" id="dialogoDispositivo" aria-labelledby="dialogoDispTitulo">
+          <div class="asistente__cabeza">
+            <h2 id="dialogoDispTitulo">Añadir un dispositivo</h2>
+            <button type="button" class="asistente__cerrar" aria-label="Cerrar" data-cerrar-disp>×</button>
+          </div>
+          <form class="formulario asistente__cuerpo" id="formDispositivo" novalidate>
+            <div class="campo"><label for="dispNombre">Cómo lo llama</label>
+              <input id="dispNombre" name="nombre" type="text" maxlength="60" required placeholder="Portátil de la oficina"></div>
+            <div class="campo"><label for="dispTipo">Qué es</label>
+              <select id="dispTipo" name="tipo">
+                <option value="computador">Computador</option>
+                <option value="celular">Celular</option>
+                <option value="tableta">Tableta</option>
+              </select></div>
+            <p class="formulario__nota" role="status">Después de registrarlo, escriba en el aparato el código de seis cifras que aparece en la lista y pulse «Ya lo escribí».</p>
+            <p><button class="boton boton--morado" type="submit">Registrar el dispositivo</button> <button class="boton-texto" type="button" data-cerrar-disp>Cancelar</button></p>
+          </form>
+        </dialog>
       </div>
     </div>
         <div id="bloqueSugerencias" hidden>
-          <h2>Cuéntenos su idea</h2>
+          <details class="plegable" data-plegable="ideas">
+          <summary><h2>Cuéntenos su idea</h2><span class="plegable__resumen" id="resumenIdeas"></span></summary>
+          <div class="plegable__cuerpo">
           <p>Si echa algo en falta en alguno de nuestros productos, o algo no le funciona como esperaba, escríbanoslo. No asimilamos procesos ajenos: los adaptamos. Usted decide si lo publicamos o si nos llega solo a nosotros.</p>
           <form id="formSugerencia" class="formulario" novalidate>
             <div class="campo">
@@ -1367,6 +1385,8 @@ def p_cuenta():
           </form>
           <h3>Lo que nos ha escrito</h3>
           <div id="misSugerencias" class="ideas"></div>
+          </div>
+          </details>
         </div>
   </section>
 """ % {"pronto": PRONTO}
