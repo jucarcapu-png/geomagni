@@ -56,9 +56,9 @@ SIMBOLO_BLANCO = ('<svg viewBox="0 0 512 512" width="40" height="40" aria-hidden
     '<path fill="#FF7400" d="M298.6 55.5 439.3 164.3 341 213.5 274 171Z"/></g></svg>')
 
 # Aporte voluntario (PAG-001, 02/01/2027): texto de condiciones y beneficios en un solo bloque, para cambiarlo
-# en un solo lugar cuando Juan confirme los beneficios (propuesta en espera: crédito para una licencia futura y
-# sello de fundador). Se usa en la sección «Aporte voluntario» y en la pregunta frecuente de Planes.
-TEXTO_APORTE = "El aporte es voluntario y lo recibe GEOMAGNI TECNOLOGÍAS S.A.S. No es una donación deducible de impuestos."
+# en un solo lugar. Beneficios aprobados por Juan (02/01/2027): crédito del 100 % para una licencia futura y
+# sello de fundador. Pendiente: revisión de un abogado, porque es una preventa. Se usa en la sección «Aporte voluntario» y en la pregunta frecuente de Planes.
+TEXTO_APORTE = ("Es un aporte a un software que todavía está en desarrollo. El 100 % de su aporte queda como crédito a su nombre para abonar a una licencia de TRAMA cuando salga, y su cuenta lleva el sello de fundador. Si TRAMA no llega a salir, GEOMAGNI le devuelve su aporte. Lo recibe GEOMAGNI TECNOLOGÍAS S.A.S. y no es una donación deducible de impuestos.")
 
 AVISO_LANZAMIENTO = """
   <section class="seccion seccion--aviso">
